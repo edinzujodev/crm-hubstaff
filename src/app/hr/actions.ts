@@ -95,7 +95,7 @@ const timeOffInput = z
  * so does anything an approver enters for someone, and a team lead's or super admin's own time off; a worker's
  * other requests wait for approval.
  */
-export async function requestTimeOff(_prev: unknown, formData: FormData): Promise<Result<{ status: string }>> {
+export async function requestTimeOff(_prev: unknown, formData: FormData): Promise<Result<{ status: string; id: number }>> {
   return run(async () => {
     const auth = await requireAuth();
     const input = timeOffInput.parse(Object.fromEntries(formData));
@@ -151,7 +151,7 @@ export async function requestTimeOff(_prev: unknown, formData: FormData): Promis
     }).returning({ id: schema.timeOff.id });
     await quietly(() => notifyTimeOffAdded(auth.user, person, { ...input, id: row!.id }, approvedNow));
     if (input.kind === "sick") await quietly(() => notifySickNoteNeeded(auth.user, person, { ...input, id: row!.id }));
-    return { status: approvedNow ? "approved" : "pending" };
+    return { status: approvedNow ? "approved" : "pending", id: row!.id };
   });
 }
 
@@ -159,7 +159,7 @@ export async function requestTimeOff(_prev: unknown, formData: FormData): Promis
  * Change the kind, dates or note of time off, as someone who approves for the person (a super admin: anyone's). The
  * same checks as a new request apply; the person is told what changed.
  */
-export async function updateTimeOff(id: number, _prev: unknown, formData: FormData): Promise<Result<{ status: string }>> {
+export async function updateTimeOff(id: number, _prev: unknown, formData: FormData): Promise<Result<{ status: string; id: number }>> {
   return run(async () => {
     const auth = await requireAuth();
     const row = await db.query.timeOff.findFirst({ where: eq(schema.timeOff.id, id) });
@@ -170,7 +170,7 @@ export async function updateTimeOff(id: number, _prev: unknown, formData: FormDa
     const input = timeOffInput.parse(Object.fromEntries(formData));
     const unchanged =
       input.kind === row.kind && input.startDate === row.startDate && input.endDate === row.endDate && input.halfDay === row.halfDay && input.note === row.note;
-    if (unchanged) return { status: row.status };
+    if (unchanged) return { status: row.status, id };
 
     await checkNotBlocked(auth, input);
     await checkTeamLimit(auth, person, input, { withPending: true, ignoreId: id, override: formData.get("overrideLimit") === "on" });
@@ -213,7 +213,7 @@ export async function updateTimeOff(id: number, _prev: unknown, formData: FormDa
     } else if (after.kind !== "sick" && row.kind === "sick") {
       await quietly(() => settleSickNote(id));
     }
-    return { status };
+    return { status, id };
   });
 }
 

@@ -54,7 +54,7 @@ function NavSkeleton() {
 export default function ProfileLayout({ children }: LayoutProps<"/profile">) {
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 md:flex-row md:items-start">
-      <aside className="md:sticky md:top-16 md:w-60 md:shrink-0">
+      <aside className="md:sticky md:top-16 md:w-52 md:shrink-0">
         <Suspense fallback={<NavSkeleton />}>
           <ProfileNav />
         </Suspense>

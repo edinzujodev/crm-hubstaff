@@ -77,24 +77,24 @@ async function TimeOffContent() {
   return (
     <div className="space-y-4">
       <h1 className="sr-only">My time off</h1>
-      <div className="flex justify-end">
-        <TimeOffButton
-          label="Add request"
-          icon="pi-plus"
-          me={{ id: me.id, name: me.name }}
-          people={[]}
-          daysOff={[...formDaysOff]}
-          vacationLeft={Math.max(0, balance.left - balance.pending)}
-          selfApproves={auth.role === "super_admin"}
-          ownApproved={auth.role !== "worker"}
-          blocked={blocked.map(({ startDate, endDate, reason }) => ({ startDate, endDate, reason }))}
-          team={team}
-          today={today}
-        />
-      </div>
       <LeaveTiles b={balance} taken={taken} today={today} />
       <section className="card overflow-hidden p-5 pb-0">
-        <SectionHead title="My requests" />
+        {/* Adding time off sits with the list it adds to, so the first box lines up with the photo on the left. */}
+        <SectionHead title="My requests">
+          <TimeOffButton
+            label="Add request"
+            icon="pi-plus"
+            me={{ id: me.id, name: me.name }}
+            people={[]}
+            daysOff={[...formDaysOff]}
+            vacationLeft={Math.max(0, balance.left - balance.pending)}
+            selfApproves={auth.role === "super_admin"}
+            ownApproved={auth.role !== "worker"}
+            blocked={blocked.map(({ startDate, endDate, reason }) => ({ startDate, endDate, reason }))}
+            team={team}
+            today={today}
+          />
+        </SectionHead>
         <div className="-mx-5">
           <LeaveRequests items={requests} />
         </div>

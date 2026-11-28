@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useCallback, useEffect, useMemo, useOptimistic, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useActionState, useCallback, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { Button, Checkbox, InputTextarea, Select } from "@/components/ui";
 import { DateInput, type DayMark } from "@/components/date-input";
 import { Modal } from "@/components/modal";
@@ -111,6 +112,7 @@ export function TimeOffForm({
 }: FormProps) {
   const save = useMemo(() => (editing ? updateTimeOff.bind(null, editing.id) : requestTimeOff), [editing]);
   const [state, action, pending] = useActionState(save, null);
+  const router = useRouter();
   // The server's answer stops showing once something is changed, until the form is sent again.
   const [stale, setStale] = useState<typeof state>(null);
   const error = state && !state.ok && state !== stale ? state : null;
@@ -120,20 +122,49 @@ export function TimeOffForm({
   const [startDate, setStart] = useState(editing?.startDate ?? "");
   const [endDate, setEnd] = useState(editing?.endDate ?? "");
   const [halfDay, setHalfDay] = useState(editing?.halfDay ?? false);
+  // New sick leave can bring its sick note along: uploaded right after the sick leave is saved.
+  const [sickNote, setSickNote] = useState<File | null>(null);
+  const noteInput = useRef<HTMLInputElement>(null);
   const offSet = useMemo(() => new Set(daysOff), [daysOff]);
   const single = !!startDate && (!endDate || endDate === startDate);
   const forMe = userId === String(me.id);
 
   useEffect(() => {
     if (!state?.ok) return;
-    if (editing) notify({ message: "Time off changed", detail: editing.userId === me.id ? undefined : `${editing.name} gets a notification.` });
-    else
+    if (editing) {
+      notify({ message: "Time off changed", detail: editing.userId === me.id ? undefined : `${editing.name} gets a notification.` });
+      onDone();
+      return;
+    }
+    const added = () =>
       notify({
         message: state.data.status === "pending" ? "Request sent" : "Added to the calendar",
         detail: state.data.status === "pending" ? "You'll see it here once it's approved." : undefined,
       });
-    onDone();
-  }, [state, onDone, editing, me.id]);
+    if (!sickNote || kind !== "sick") {
+      added();
+      onDone();
+      return;
+    }
+    // The sick leave is saved: now its sick note.
+    const data = new FormData();
+    data.set("file", sickNote);
+    fetch(`/api/time-off/${state.data.id}/documents`, { method: "POST", body: data })
+      .then(async (res) => {
+        if (res.ok) notify({ message: "Sick leave added", detail: "Your sick note is attached." });
+        else {
+          const body = (await res.json().catch(() => ({}))) as { error?: string };
+          notify({ message: "Sick leave added, but the sick note wasn't attached", detail: `${body.error ?? "Try again"} Attach it on My time off.`, tone: "error" });
+        }
+      })
+      .catch(() => notify({ message: "Sick leave added, but the sick note wasn't attached", detail: "Attach it on My time off.", tone: "error" }))
+      .finally(() => {
+        router.refresh();
+        onDone();
+      });
+    // Only when the server answers; the file and kind are read at that moment.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
 
   const end = endDate || startDate;
   const days = startDate && end >= startDate ? countDays({ startDate, endDate: end, halfDay: halfDay && single }, offSet) : null;
@@ -262,6 +293,46 @@ export function TimeOffForm({
         Half a day
         {!single && <span className="text-xs">(single day only)</span>}
       </label>
+      {kind === "sick" && !editing && (
+        <div className="flex flex-col gap-1 text-xs font-medium text-muted">
+          Sick note <span className="sr-only">(optional)</span>
+          <div className="flex min-h-9 flex-wrap items-center gap-2">
+            {sickNote ? (
+              <span className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-border bg-surface py-1 pl-2 pr-1 text-xs font-normal text-foreground">
+                <i className={`pi ${sickNote.type === "application/pdf" ? "pi-file-pdf" : "pi-image"} text-muted`} aria-hidden />
+                <span className="max-w-56 truncate">{sickNote.name}</span>
+                <button
+                  type="button"
+                  onClick={() => setSickNote(null)}
+                  aria-label={`Remove ${sickNote.name}`}
+                  className="flex h-5 w-5 cursor-pointer items-center justify-center rounded text-muted hover:bg-foreground/5 hover:text-red-600"
+                >
+                  <i className="pi pi-times text-[10px]" aria-hidden />
+                </button>
+              </span>
+            ) : (
+              <Button type="button" size="small" outlined severity="secondary" icon="pi pi-paperclip" label="Attach sick note" onClick={() => noteInput.current?.click()} />
+            )}
+            <span className="font-normal">PDF or a photo, up to 8 MB. You can also add it later.</span>
+          </div>
+          <input
+            ref={noteInput}
+            type="file"
+            accept="application/pdf,image/jpeg,image/png,image/webp"
+            hidden
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (!file) return;
+              if (file.size > 8 * 1024 * 1024) {
+                notify({ message: "That file is too big", detail: "8 MB at most.", tone: "error" });
+                return;
+              }
+              setSickNote(file);
+            }}
+          />
+        </div>
+      )}
       <label className="flex flex-col gap-1 text-xs font-medium text-muted">
         Note <span className="sr-only">(optional)</span>
         <InputTextarea name="note" rows={2} maxLength={500} defaultValue={editing?.note ?? ""} autoResize className="w-full text-foreground" placeholder="Optional" />
