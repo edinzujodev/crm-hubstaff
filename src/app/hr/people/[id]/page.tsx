@@ -1,0 +1,338 @@
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { asc, desc, eq, inArray } from "drizzle-orm";
+import { db, schema } from "@/db";
+import { Avatar } from "@/components/avatar";
+import { BackButton } from "@/components/back-button";
+import { fmtNum, LeaveTiles } from "@/components/balance-tiles";
+import { ChartTip } from "@/components/charts/chart-tip";
+import { StackedColumns, type StackColumn, type StackSeries } from "@/components/charts/stacked-columns";
+import { Crumb } from "@/components/crumb";
+import { EditPersonButton } from "@/components/edit-person-button";
+import { LeaveRequests, type LeaveRequest } from "@/components/leave-requests";
+import { DetailSkeleton } from "@/components/page-skeleton";
+import { SectionHead } from "@/components/section-head";
+import { KindBadge } from "@/components/time-off";
+import { pageGuard } from "@/lib/auth";
+import { config } from "@/lib/config";
+import { dmy, fmtDays, fmtRange, weekday, ymd } from "@/lib/days";
+import { localDay } from "@/lib/format";
+import { daysOffBetween } from "@/lib/holidays";
+import { balanceFor, canManagePerson, countDays, KIND_LABEL, TIME_OFF_KINDS, workingDays, type TimeOffKind } from "@/lib/time-off";
+import { documentsFor } from "@/lib/time-off-documents";
+
+/** The kinds of time off in the charts: always this order and these colours (checked for colour blindness and contrast in light and dark). */
+const SERIES: StackSeries[] = [
+  { key: "vacation", label: KIND_LABEL.vacation, color: "#0084d1" },
+  { key: "sick", label: KIND_LABEL.sick, color: "#ff2056" },
+  { key: "personal", label: KIND_LABEL.personal, color: "#8e51ff" },
+  { key: "religious", label: KIND_LABEL.religious, color: "#e17100" },
+  { key: "unpaid", label: KIND_LABEL.unpaid, color: "#71717b" },
+];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+
+const zero = () => Object.fromEntries(TIME_OFF_KINDS.map((k) => [k, 0])) as Record<TimeOffKind, number>;
+
+/** "2 years 3 months" since a start day. */
+function tenure(from: string, today: string) {
+  const months = (Number(today.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(today.slice(5, 7)) - Number(from.slice(5, 7)) - (today.slice(8) < from.slice(8) ? 1 : 0);
+  if (months < 1) return "less than a month";
+  const [y, m] = [Math.floor(months / 12), months % 12];
+  return [y && `${y} ${y === 1 ? "year" : "years"}`, m && `${m} ${m === 1 ? "month" : "months"}`].filter(Boolean).join(" ");
+}
+
+function YearSwitch({ id, year, min, max }: { id: number; year: number; min: number; max: number }) {
+  const link = "flex h-8 w-8 items-center justify-center rounded-md hover:bg-foreground/5";
+  const off = "flex h-8 w-8 items-center justify-center rounded-md opacity-30";
+  return (
+    <span className="flex items-center gap-1 text-sm font-medium">
+      {year > min ? (
+        <Link href={`/hr/people/${id}?year=${year - 1}`} className={link} aria-label={`Show ${year - 1}`} scroll={false}>
+          <i className="pi pi-chevron-left text-xs" aria-hidden />
+        </Link>
+      ) : (
+        <span className={off} aria-hidden>
+          <i className="pi pi-chevron-left text-xs" />
+        </span>
+      )}
+      <span className="w-12 text-center tabular-nums">{year}</span>
+      {year < max ? (
+        <Link href={`/hr/people/${id}?year=${year + 1}`} className={link} aria-label={`Show ${year + 1}`} scroll={false}>
+          <i className="pi pi-chevron-right text-xs" aria-hidden />
+        </Link>
+      ) : (
+        <span className={off} aria-hidden>
+          <i className="pi pi-chevron-right text-xs" />
+        </span>
+      )}
+    </span>
+  );
+}
+
+function Stat({ label, value, sub, warn }: { label: string; value: string; sub?: string; warn?: boolean }) {
+  return (
+    <div className="px-4 py-3">
+      <p className="text-xs text-muted">{label}</p>
+      <p className={`mt-0.5 text-xl font-semibold tabular-nums ${warn ? "text-amber-700 dark:text-amber-400" : ""}`}>{value}</p>
+      {sub && <p className="truncate text-xs text-muted">{sub}</p>}
+    </div>
+  );
+}
+
+function ChartCard({ title, sub, children, className = "" }: { title: string; sub?: string; children: React.ReactNode; className?: string }) {
+  return (
+    <section className={`card p-5 ${className}`}>
+      <SectionHead title={title} sub={sub} />
+      <div className="pt-4">
+        <ChartTip>{children}</ChartTip>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * One person's time off, for their team lead or a super admin: the year's balance, how their days off spread over the
+ * months, sick leave by weekday, the last few years side by side, and every request of the year.
+ */
+async function PersonContent({ params, search }: { params: Promise<{ id: string }>; search: Promise<{ year?: string }> }) {
+  await connection();
+  const auth = await pageGuard("super_admin", "leader");
+  const id = Number((await params).id);
+  if (!Number.isInteger(id)) notFound();
+  const person = await db.query.users.findFirst({ where: eq(schema.users.id, id) });
+  if (!person) notFound();
+  if (!canManagePerson(auth, person)) redirect("/hr/people");
+
+  const today = localDay(new Date(), config.timeZone);
+  const current = Number(today.slice(0, 4));
+  const history = await db.select().from(schema.timeOff).where(eq(schema.timeOff.userId, id)).orderBy(desc(schema.timeOff.startDate));
+  // The years there is something to show for: from their start (or their first time off) up to next year.
+  const firstYear = Math.min(
+    current,
+    person.startedOn ? Number(person.startedOn.slice(0, 4)) : current,
+    ...history.map((t) => Number(t.startDate.slice(0, 4))),
+  );
+  const lastYear = Math.max(current + 1, ...history.map((t) => Number(t.endDate.slice(0, 4))));
+  const asked = Number((await search).year);
+  const year = Number.isInteger(asked) && asked >= firstYear && asked <= lastYear ? asked : current;
+  const [yearStart, yearEnd] = [ymd(year, 1, 1), ymd(year, 12, 31)];
+  // Year by year: the last five years up to the one shown.
+  const fromYear = Math.max(firstYear, year - 4);
+
+  const [balance, daysOff, allTeams, documents] = await Promise.all([
+    balanceFor(id, year, today),
+    daysOffBetween(ymd(Math.min(fromYear, firstYear), 1, 1), ymd(lastYear, 12, 31)),
+    db.select().from(schema.teams).orderBy(asc(schema.teams.name)),
+    documentsFor(history.filter((t) => t.kind === "sick").map((t) => t.id)),
+  ]);
+  const team = allTeams.find((t) => t.id === person.teamId) ?? null;
+  const decidedBy = (t: (typeof history)[number]) => (t.status === "cancelled" ? t.cancelledById : t.decidedById);
+  const nameIds = [...new Set([team?.leaderId ?? null, ...history.map(decidedBy)].filter((v): v is number => v !== null))];
+  const names = new Map(
+    nameIds.length
+      ? (await db.select({ id: schema.users.id, name: schema.users.name }).from(schema.users).where(inArray(schema.users.id, nameIds))).map((u) => [u.id, u.name])
+      : [],
+  );
+  const lead = team?.leaderId && team.leaderId !== id ? (names.get(team.leaderId) ?? null) : null;
+
+  // Only time off that counts: approved (sick leave is stored as approved the moment it is recorded).
+  const approved = history.filter((t) => t.status === "approved");
+  const inYear = approved.filter((t) => t.startDate <= yearEnd && t.endDate >= yearStart);
+
+  // Days taken this year by kind, by month, and sick days by weekday.
+  const taken = zero();
+  const byMonth = MONTHS.map(() => zero());
+  const sickByWeekday = [0, 0, 0, 0, 0];
+  for (const t of inYear) {
+    const weight = t.halfDay ? 0.5 : 1;
+    for (const d of workingDays(t, daysOff, yearStart, yearEnd)) {
+      taken[t.kind] += weight;
+      byMonth[Number(d.slice(5, 7)) - 1][t.kind] += weight;
+      if (t.kind === "sick") sickByWeekday[weekday(d) - 1] += weight;
+    }
+  }
+  const byYear = Array.from({ length: year - fromYear + 1 }, (_, i) => fromYear + i).map((y) => {
+    const v = zero();
+    for (const t of approved) v[t.kind] += countDays(t, daysOff, ymd(y, 1, 1), ymd(y, 12, 31));
+    return { year: y, v };
+  });
+
+  const totalOff = TIME_OFF_KINDS.reduce((n, k) => n + taken[k], 0);
+  const sickSpells = inYear.filter((t) => t.kind === "sick");
+  const longest = inYear.reduce<{ days: number; t: (typeof inYear)[number] | null }>(
+    (best, t) => {
+      const n = countDays(t, daysOff);
+      return n > best.days ? { days: n, t } : best;
+    },
+    { days: 0, t: null },
+  );
+  // Sick leave that is over (or under way) and still has no sick note.
+  const noNote = sickSpells.filter((t) => t.startDate <= today && !(documents.get(t.id) ?? []).length);
+  const waiting = history.filter((t) => t.status === "pending" && t.endDate >= today);
+  // Off today, or else the next time off already approved.
+  const now = approved.find((t) => t.startDate <= today && t.endDate >= today);
+  const next = now ?? [...approved].reverse().find((t) => t.startDate > today);
+
+  const monthColumns: StackColumn[] = byMonth.map((v, i) => ({
+    key: String(i),
+    label: MONTHS[i],
+    values: v,
+    context: `${MONTHS_LONG[i]} ${year}`,
+  }));
+  const weekdayColumns: StackColumn[] = sickByWeekday.map((n, i) => ({
+    key: String(i),
+    label: WEEKDAYS[i].slice(0, 3),
+    values: { sick: n },
+    context: `${WEEKDAYS[i]}s in ${year}`,
+  }));
+  const yearColumns: StackColumn[] = byYear.map(({ year: y, v }) => ({ key: String(y), label: String(y), values: v, context: String(y) }));
+
+  const requests: LeaveRequest[] = history
+    .filter((t) => t.startDate <= yearEnd && t.endDate >= yearStart)
+    .map((t) => ({
+      id: t.id,
+      kind: t.kind,
+      status: t.status,
+      startDate: t.startDate,
+      endDate: t.endDate,
+      halfDay: t.halfDay,
+      days: countDays(t, daysOff),
+      decisionNote: t.decisionNote,
+      decidedBy: decidedBy(t) !== null && decidedBy(t) !== id ? (names.get(decidedBy(t)!) ?? null) : null,
+      documents: t.kind === "sick" ? (documents.get(t.id) ?? []) : undefined,
+      // Changing and withdrawing are on HR → Requests.
+      cancellable: false,
+    }));
+
+  const leaderIds = new Set(allTeams.map((t) => t.leaderId).filter((v) => v !== null));
+  const admin = auth.role === "super_admin";
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <BackButton fallback="/hr/people" />
+      </div>
+      <Crumb name={person.name} />
+
+      <header className="card flex flex-wrap items-center gap-4 p-5">
+        <Avatar name={person.name} userId={person.id} size="xl" />
+        <div className="min-w-0 flex-1">
+          <h1 className="flex flex-wrap items-center gap-2 text-xl font-semibold">
+            {person.name}
+            {leaderIds.has(person.id) && <span className="badge">Team lead</span>}
+            {person.role === "super_admin" && <span className="badge">Super admin</span>}
+          </h1>
+          <p className="text-sm text-muted">
+            {[person.jobTitle, team ? `${team.name}${lead ? ` · team lead ${lead}` : ""}` : "No team"].filter(Boolean).join(" · ")}
+          </p>
+          <p className="mt-1 text-xs text-muted">
+            {person.startedOn ? `Started ${dmy(person.startedOn)} (${tenure(person.startedOn, today)})` : "Start date not set"} ·{" "}
+            {fmtDays(person.annualLeaveDays)} of vacation a year
+          </p>
+        </div>
+        <div className="flex flex-col items-end gap-2">
+          <EditPersonButton
+            person={{
+              id: person.id,
+              name: person.name,
+              email: person.email,
+              teamId: person.teamId,
+              role: person.role,
+              hubstaffUserId: person.hubstaffUserId,
+              jobTitle: person.jobTitle,
+              startedOn: person.startedOn,
+              isLeader: leaderIds.has(person.id),
+            }}
+            teams={allTeams.map((t) => ({ id: t.id, name: t.name }))}
+            full={admin}
+          />
+        </div>
+        {(next || waiting.length > 0) && (
+          <div className="flex w-full flex-wrap gap-2 border-t border-border pt-3 text-xs">
+            {next && (
+              <span className="flex items-center gap-2">
+                <span className="text-muted">{now ? "Off now" : "Next time off"}</span>
+                <KindBadge kind={next.kind} />
+                <span className="font-medium">{fmtRange(next.startDate, next.endDate)}</span>
+              </span>
+            )}
+            {waiting.length > 0 && (
+              <Link href="/hr/requests" className="ml-auto flex items-center gap-1.5 font-medium text-amber-700 hover:underline dark:text-amber-400">
+                <i className="pi pi-inbox text-xs" aria-hidden />
+                {waiting.length} {waiting.length === 1 ? "request" : "requests"} waiting for approval
+              </Link>
+            )}
+          </div>
+        )}
+      </header>
+
+      <div className="flex items-center justify-between">
+        <h2 className="text-base font-semibold">Time off in {year}</h2>
+        <YearSwitch id={id} year={year} min={firstYear} max={lastYear} />
+      </div>
+
+      <LeaveTiles b={balance} taken={taken} today={today} />
+
+      <section className="card grid grid-cols-2 divide-border sm:grid-cols-4 sm:divide-x [&>*:nth-child(n+3)]:border-t [&>*:nth-child(n+3)]:border-border sm:[&>*:nth-child(n+3)]:border-t-0">
+        <Stat label="Days off" value={fmtNum(totalOff)} sub="All kinds, working days" />
+        <Stat
+          label="Times off sick"
+          value={String(sickSpells.length)}
+          sub={sickSpells.length ? `${fmtDays(taken.sick)} in all` : "None this year"}
+        />
+        <Stat
+          label="Longest absence"
+          value={longest.t ? fmtNum(longest.days) : "–"}
+          sub={longest.t ? `${KIND_LABEL[longest.t.kind]}, ${fmtRange(longest.t.startDate, longest.t.endDate)}` : "No time off yet"}
+        />
+        <Stat
+          label="Sick notes missing"
+          value={String(noNote.length)}
+          sub={noNote.length ? "Sick leave without a note" : "All handed in"}
+          warn={noNote.length > 0}
+        />
+      </section>
+
+      <ChartCard title="Days off by month" sub={`Approved time off and sick leave in ${year}, in working days`}>
+        <StackedColumns series={SERIES} columns={monthColumns} ariaLabel={`Days off per month in ${year}, by kind`} empty={`No time off in ${year}.`} />
+      </ChartCard>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ChartCard title="Sick days by weekday" sub={`Which days of the week sick leave fell on in ${year}`}>
+          <StackedColumns
+            series={SERIES.filter((s) => s.key === "sick")}
+            columns={weekdayColumns}
+            ariaLabel={`Sick days per weekday in ${year}`}
+            empty={`No sick leave in ${year}.`}
+          />
+        </ChartCard>
+        <ChartCard title="Year by year" sub={byYear.length > 1 ? `${fromYear} to ${year}, by kind` : `${year}, by kind`}>
+          <StackedColumns series={SERIES} columns={yearColumns} ariaLabel={`Days off per year from ${fromYear} to ${year}, by kind`} empty="No time off yet." />
+        </ChartCard>
+      </div>
+
+      <section className="card overflow-hidden p-5 pb-0">
+        <SectionHead title={`Requests in ${year}`} sub="To change or withdraw one, go to Requests">
+          <Link href="/hr/requests" className="text-sm text-muted hover:text-foreground hover:underline">
+            Open Requests
+          </Link>
+        </SectionHead>
+        <div className="-mx-5">
+          <LeaveRequests items={requests} empty={`${person.name} has no time off in ${year}.`} />
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export default function PersonPage({ params, searchParams }: PageProps<"/hr/people/[id]">) {
+  return (
+    <Suspense fallback={<DetailSkeleton />}>
+      <PersonContent params={params} search={searchParams as Promise<{ year?: string }>} />
+    </Suspense>
+  );
+}

@@ -72,9 +72,9 @@ function DecisionBox({ t }: { t: LeaveRequest }) {
 const COLS = "grid grid-cols-2 gap-x-4 sm:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))_15rem]";
 
 /** Your time off, newest first, one row per request (inside a card), under one header row. */
-export function LeaveRequests({ items }: { items: LeaveRequest[] }) {
+export function LeaveRequests({ items, empty = "You haven't asked for any time off yet." }: { items: LeaveRequest[]; empty?: string }) {
   if (!items.length) {
-    return <p className="px-5 py-6 text-sm text-muted">You haven&apos;t asked for any time off yet.</p>;
+    return <p className="px-5 py-6 text-sm text-muted">{empty}</p>;
   }
   return (
     <div>

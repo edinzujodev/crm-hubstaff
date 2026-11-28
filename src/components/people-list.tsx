@@ -169,9 +169,9 @@ export function PeopleList({
               <div className="min-w-0">
                 <p className="flex flex-wrap items-center gap-x-2">
                   <Link
-                    href={`/reports?user=${p.id}`}
+                    href={`/hr/people/${p.id}`}
                     className="font-medium hover:underline"
-                    title="See this person's report"
+                    title="Time off, balance and absences"
                   >
                     {p.name}
                   </Link>
