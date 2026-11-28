@@ -3,7 +3,6 @@ import { niceScale } from "@/lib/chart";
 export type StackSeries = { key: string; label: string; color: string };
 export type StackColumn = { key: string; label: string; values: Record<string, number>; context: string };
 
-const W = 960;
 const H = 220;
 const M = { top: 20, right: 8, bottom: 26, left: 32 };
 const GAP = 2;
@@ -21,11 +20,14 @@ export function StackedColumns({
   columns,
   ariaLabel,
   empty,
+  width = 960,
 }: {
   series: StackSeries[];
   columns: StackColumn[];
   ariaLabel: string;
   empty: string;
+  /** Drawing width: about the width the chart gets on a wide screen, so its text stays the same size (480 for half a row). */
+  width?: number;
 }) {
   const totals = columns.map((c) => series.reduce((n, s) => n + (c.values[s.key] ?? 0), 0));
   const max = Math.max(0, ...totals);
@@ -47,7 +49,7 @@ export function StackedColumns({
       {max === 0 ? (
         <p className="py-10 text-center text-sm text-muted">{empty}</p>
       ) : (
-        <Plot series={series} columns={columns} totals={totals} max={max} ariaLabel={ariaLabel} />
+        <Plot series={series} columns={columns} totals={totals} max={max} ariaLabel={ariaLabel} W={width} />
       )}
     </div>
   );
@@ -59,14 +61,19 @@ function Plot({
   totals,
   max,
   ariaLabel,
+  W,
 }: {
   series: StackSeries[];
   columns: StackColumn[];
   totals: number[];
   max: number;
   ariaLabel: string;
+  W: number;
 }) {
-  const { step, top } = niceScale(max, 3);
+  // Whole days on the axis.
+  const nice = niceScale(max, 3);
+  const step = Math.max(1, nice.step);
+  const top = Math.max(step, Math.ceil(max / step) * step);
   const plotW = W - M.left - M.right;
   const plotH = H - M.top - M.bottom;
   const base = M.top + plotH;

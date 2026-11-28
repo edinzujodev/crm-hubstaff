@@ -308,10 +308,11 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
             columns={weekdayColumns}
             ariaLabel={`Sick days per weekday in ${year}`}
             empty={`No sick leave in ${year}.`}
+            width={480}
           />
         </ChartCard>
         <ChartCard title="Year by year" sub={byYear.length > 1 ? `${fromYear} to ${year}, by kind` : `${year}, by kind`}>
-          <StackedColumns series={SERIES} columns={yearColumns} ariaLabel={`Days off per year from ${fromYear} to ${year}, by kind`} empty="No time off yet." />
+          <StackedColumns series={SERIES} columns={yearColumns} ariaLabel={`Days off per year from ${fromYear} to ${year}, by kind`} empty="No time off yet." width={480} />
         </ChartCard>
       </div>
 
