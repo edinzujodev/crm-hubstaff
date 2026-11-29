@@ -46,31 +46,53 @@ function tenure(from: string, today: string) {
   return [y && `${y} ${y === 1 ? "year" : "years"}`, m && `${m} ${m === 1 ? "month" : "months"}`].filter(Boolean).join(" ");
 }
 
-function YearSwitch({ id, year, min, max }: { id: number; year: number; min: number; max: number }) {
-  const link = "flex h-8 w-8 items-center justify-center rounded-md hover:bg-foreground/5";
-  const off = "flex h-8 w-8 items-center justify-center rounded-md opacity-30";
+/**
+ * The year filter for everything below it: a bar with what is shown on the left and the years as a segmented control
+ * (the same look as the status filter on Requests). Many years: arrows around the selected one instead.
+ */
+function YearFilter({ id, year, min, max }: { id: number; year: number; min: number; max: number }) {
+  const href = (y: number) => `/hr/people/${id}?year=${y}`;
+  const tab = (on: boolean) =>
+    `flex h-7 items-center rounded-md px-3 text-xs font-medium tabular-nums ${on ? "bg-foreground text-background" : "text-muted hover:bg-foreground/5 hover:text-foreground"}`;
+  const years = Array.from({ length: max - min + 1 }, (_, i) => min + i);
+  const arrow = (to: number, icon: string, label: string) =>
+    to >= min && to <= max ? (
+      <Link href={href(to)} className={tab(false)} aria-label={label} scroll={false}>
+        <i className={`pi ${icon} text-[10px]`} aria-hidden />
+      </Link>
+    ) : (
+      <span className={`${tab(false)} opacity-30`} aria-hidden>
+        <i className={`pi ${icon} text-[10px]`} />
+      </span>
+    );
   return (
-    <span className="flex items-center gap-1 text-sm font-medium">
-      {year > min ? (
-        <Link href={`/hr/people/${id}?year=${year - 1}`} className={link} aria-label={`Show ${year - 1}`} scroll={false}>
-          <i className="pi pi-chevron-left text-xs" aria-hidden />
-        </Link>
-      ) : (
-        <span className={off} aria-hidden>
-          <i className="pi pi-chevron-left text-xs" />
+    <div className="card flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
+      <h2 className="flex items-center gap-2.5 text-sm font-semibold">
+        <span className="flex h-7 w-7 items-center justify-center rounded-md bg-foreground/5 text-muted" aria-hidden>
+          <i className="pi pi-filter text-xs" />
         </span>
-      )}
-      <span className="w-12 text-center tabular-nums">{year}</span>
-      {year < max ? (
-        <Link href={`/hr/people/${id}?year=${year + 1}`} className={link} aria-label={`Show ${year + 1}`} scroll={false}>
-          <i className="pi pi-chevron-right text-xs" aria-hidden />
-        </Link>
-      ) : (
-        <span className={off} aria-hidden>
-          <i className="pi pi-chevron-right text-xs" />
-        </span>
-      )}
-    </span>
+        Time off
+        <span className="font-normal text-muted">in {year}</span>
+      </h2>
+      <div className="ml-auto flex items-center gap-2">
+        <span className="text-xs text-muted">Year</span>
+        <nav className="flex items-center gap-0.5 rounded-lg border border-border p-0.5" aria-label="Year">
+          {years.length <= 6 ? (
+            years.map((y) => (
+              <Link key={y} href={href(y)} className={tab(y === year)} aria-current={y === year ? "page" : undefined} scroll={false}>
+                {y}
+              </Link>
+            ))
+          ) : (
+            <>
+              {arrow(year - 1, "pi-chevron-left", `Show ${year - 1}`)}
+              <span className={tab(true)}>{year}</span>
+              {arrow(year + 1, "pi-chevron-right", `Show ${year + 1}`)}
+            </>
+          )}
+        </nav>
+      </div>
+    </div>
   );
 }
 
@@ -266,10 +288,7 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
         )}
       </header>
 
-      <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold">Time off in {year}</h2>
-        <YearSwitch id={id} year={year} min={firstYear} max={lastYear} />
-      </div>
+      <YearFilter id={id} year={year} min={firstYear} max={lastYear} />
 
       <LeaveTiles
         b={balance}
