@@ -63,7 +63,7 @@ export function LeaveTiles({
   const left = Math.max(0, b.left);
   const other = OTHER_KINDS.reduce((n, k) => n + taken[k], 0);
   const all = taken.vacation + taken.sick + other;
-  const carryWarn = b.carriedOver && !b.expired && today <= b.carryOverUntil;
+  const carryWarn = b.carriedOver > 0 && !b.expired && today <= b.carryOverUntil;
   const otherParts = OTHER_KINDS.filter((k) => taken[k]).map((k) => `${fmtNum(taken[k])} ${KIND_LABEL[k].toLowerCase()}`);
 
   return (
