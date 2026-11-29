@@ -8,6 +8,7 @@ import { Avatar } from "@/components/avatar";
 import { BackButton } from "@/components/back-button";
 import { LeaveTiles } from "@/components/balance-tiles";
 import { ChartTip } from "@/components/charts/chart-tip";
+import { ChartViews } from "@/components/charts/chart-views";
 import { StackedColumns, type StackColumn, type StackSeries } from "@/components/charts/stacked-columns";
 import { Crumb } from "@/components/crumb";
 import { EditPersonButton } from "@/components/edit-person-button";
@@ -236,6 +237,11 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
               jobTitle: person.jobTitle,
               startedOn: person.startedOn,
               isLeader: leaderIds.has(person.id),
+              annualLeaveDays: person.annualLeaveDays,
+              phone: person.phone,
+              birthDate: person.birthDate,
+              address: person.address,
+              canSetDays: admin || person.id !== auth.user.id,
             }}
             teams={allTeams.map((t) => ({ id: t.id, name: t.name }))}
             full={admin}
@@ -295,22 +301,53 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
         }
       />
 
-      <ChartCard title="Days off by month" sub={`Approved time off and sick leave in ${year}, in working days`}>
-        <StackedColumns series={SERIES} columns={monthColumns} ariaLabel={`Days off per month in ${year}, by kind`} empty={`No time off in ${year}.`} />
-      </ChartCard>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <ChartCard title="Sick days by weekday" sub={`Which days of the week sick leave fell on in ${year}`}>
+      {/* Days off by month or by year (one card, a switch), and next to it the weekdays of sick leave. */}
+      <div className="grid gap-4 lg:grid-cols-3">
+        <section className="card p-5 lg:col-span-2">
+          <ChartTip>
+            <ChartViews
+              title="Days off"
+              views={[
+                {
+                  key: "month",
+                  label: "By month",
+                  sub: `Approved time off and sick leave in ${year}, in working days`,
+                  chart: (
+                    <StackedColumns
+                      series={SERIES}
+                      columns={monthColumns}
+                      ariaLabel={`Days off per month in ${year}, by kind`}
+                      empty={`No time off in ${year}.`}
+                      width={640}
+                    />
+                  ),
+                },
+                {
+                  key: "year",
+                  label: "By year",
+                  sub: byYear.length > 1 ? `${fromYear} to ${year}, by kind, in working days` : `${year}, by kind, in working days`,
+                  chart: (
+                    <StackedColumns
+                      series={SERIES}
+                      columns={yearColumns}
+                      ariaLabel={`Days off per year from ${fromYear} to ${year}, by kind`}
+                      empty="No time off yet."
+                      width={640}
+                    />
+                  ),
+                },
+              ]}
+            />
+          </ChartTip>
+        </section>
+        <ChartCard title="Sick days by weekday" sub={`Which days sick leave fell on in ${year}`}>
           <StackedColumns
             series={SERIES.filter((s) => s.key === "sick")}
             columns={weekdayColumns}
             ariaLabel={`Sick days per weekday in ${year}`}
             empty={`No sick leave in ${year}.`}
-            width={480}
+            width={320}
           />
-        </ChartCard>
-        <ChartCard title="Year by year" sub={byYear.length > 1 ? `${fromYear} to ${year}, by kind` : `${year}, by kind`}>
-          <StackedColumns series={SERIES} columns={yearColumns} ariaLabel={`Days off per year from ${fromYear} to ${year}, by kind`} empty="No time off yet." width={480} />
         </ChartCard>
       </div>
 

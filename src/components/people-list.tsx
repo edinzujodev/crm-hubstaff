@@ -20,6 +20,12 @@ export type Person = {
   isLeader: boolean;
   jobTitle: string | null;
   startedOn: string | null;
+  annualLeaveDays: number;
+  phone: string | null;
+  birthDate: string | null;
+  address: string | null;
+  /** The viewer may change their vacation days (not a team lead's own). */
+  canSetDays: boolean;
   /** Two-step verification (authenticator app) is set up. */
   twoFactor: boolean;
 };

@@ -1429,30 +1429,44 @@ const nullableText = z
   .optional()
   .transform((v) => v || null);
 
+const optionalDay = (message: string) => nullableText.refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), message);
+
 /** What a team lead may change about the people in the teams they lead. */
 const editedDetails = z.object({
   name: z.string().trim().min(1, "Name is required"),
+  jobTitle: nullableText,
+  startedOn: optionalDay("Pick a valid start date"),
+  // Missing when the field isn't shown (a team lead's own days are set above them).
+  annualLeaveDays: z.coerce
+    .number({ error: "Vacation days must be a number" })
+    .min(0, "Vacation days can't be below 0")
+    .max(365, "That is more vacation days than a year has")
+    .refine((n) => Number.isInteger(n * 2), "Use whole or half days")
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
+  phone: nullableText,
+  birthDate: optionalDay("Pick a valid birthday"),
+  address: nullableText,
+});
+
+/** A super admin also changes the sign-in email, the team, the role and the Hubstaff id. */
+const editedUser = editedDetails.extend({
   hubstaffUserId: z.coerce
     .number({ error: "The Hubstaff user id must be a number" })
     .int()
     .positive("The Hubstaff user id must be a number")
     .optional()
     .or(z.literal("").transform(() => undefined)),
-  jobTitle: nullableText,
-  startedOn: nullableText.refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Pick a valid start date"),
-});
-
-/** A super admin also changes the sign-in email, the team and the role. */
-const editedUser = editedDetails.extend({
   email: z.email("Enter a valid email address"),
   teamId: z.coerce.number().int().positive().optional().or(z.literal("").transform(() => undefined)),
   role: z.enum(["super_admin", "member"]),
 });
 
 /**
- * Edits a person in one go. A super admin changes everything: name, sign-in email, team, role, Hubstaff id, job title
- * and start date; moving someone out of the team they lead makes them stop leading it, and the last super admin stays
- * super admin. A team lead changes the name, Hubstaff id, job title and start date of people in the teams they lead.
+ * Edits a person in one go. A super admin changes everything: name, sign-in email, team, role, Hubstaff id, job title,
+ * start date, vacation days a year, phone, birthday and address; moving someone out of the team they lead makes them
+ * stop leading it, and the last super admin stays super admin. A team lead changes the same details of the people in
+ * the teams they lead, except the email, team, role and Hubstaff id, and not their own vacation days.
  */
 export async function updateUser(userId: number, _prev: unknown, formData: FormData): Promise<Result> {
   return run(async () => {
@@ -1465,9 +1479,19 @@ export async function updateUser(userId: number, _prev: unknown, formData: FormD
           throw new Error("You can only edit people in the teams you lead.");
         }
         const input = editedDetails.parse(fields);
+        // A team lead's own vacation days are set by the lead above them or a super admin.
+        const ownDays = userId === auth.user.id;
         await db
           .update(schema.users)
-          .set({ name: input.name, hubstaffUserId: input.hubstaffUserId ?? null, jobTitle: input.jobTitle, startedOn: input.startedOn })
+          .set({
+            name: input.name,
+            jobTitle: input.jobTitle,
+            startedOn: input.startedOn,
+            phone: input.phone,
+            birthDate: input.birthDate,
+            address: input.address,
+            ...(input.annualLeaveDays !== undefined && !ownDays ? { annualLeaveDays: input.annualLeaveDays } : {}),
+          })
           .where(eq(schema.users.id, userId));
         return undefined;
       }
@@ -1488,6 +1512,10 @@ export async function updateUser(userId: number, _prev: unknown, formData: FormD
             hubstaffUserId: input.hubstaffUserId ?? null,
             jobTitle: input.jobTitle,
             startedOn: input.startedOn,
+            phone: input.phone,
+            birthDate: input.birthDate,
+            address: input.address,
+            ...(input.annualLeaveDays !== undefined ? { annualLeaveDays: input.annualLeaveDays } : {}),
           })
           .where(eq(schema.users.id, userId));
         const leads = and(eq(schema.teams.leaderId, userId), teamId ? ne(schema.teams.id, teamId) : undefined);

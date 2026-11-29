@@ -38,6 +38,11 @@ async function PeopleContent() {
     isLeader: leaderIds.has(u.id),
     jobTitle: u.jobTitle,
     startedOn: u.startedOn,
+    annualLeaveDays: u.annualLeaveDays,
+    phone: u.phone,
+    birthDate: u.birthDate,
+    address: u.address,
+    canSetDays: admin || u.id !== auth.user.id,
     twoFactor: !!u.totpEnabledAt,
   }));
   const missingIds = people.filter((p) => p.hubstaffUserId === null).length;
