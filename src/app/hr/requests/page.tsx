@@ -2,6 +2,7 @@ import { and, desc, inArray, ne } from "drizzle-orm";
 import { connection } from "next/server";
 import { db, schema } from "@/db";
 import { Avatar } from "@/components/avatar";
+import { PersonLink } from "@/components/person-link";
 import { fmtNum } from "@/components/balance-tiles";
 import { DataGrid } from "@/components/data-grid";
 import { HrSuspense, HrTabs } from "@/components/hr-tabs";
@@ -133,7 +134,7 @@ async function RequestsContent({ show }: { show: Promise<string | undefined> }) 
             cells: [
               <span key="p" className="flex items-center gap-2 font-medium">
                 <Avatar name={person.name} userId={person.id} size="sm" />
-                {person.name}
+                <PersonLink id={person.id} name={person.name} />
               </span>,
               <span key="d" className="whitespace-nowrap">
                 {fmtRange(t.startDate, t.endDate)}
@@ -173,7 +174,7 @@ async function RequestsContent({ show }: { show: Promise<string | undefined> }) 
             cells: [
               <span key="p" className="flex items-center gap-2 font-medium">
                 <Avatar name={name.get(t.userId) ?? ""} userId={t.userId} size="sm" />
-                {name.get(t.userId)}
+                <PersonLink id={t.userId} name={name.get(t.userId) ?? ""} />
               </span>,
               <span key="d" className="whitespace-nowrap">
                 {fmtRange(t.startDate, t.endDate)}
@@ -188,7 +189,11 @@ async function RequestsContent({ show }: { show: Promise<string | undefined> }) 
               </span>,
               <StatusBadge key="s" status={t.status} kind={t.kind} />,
               <span key="by" className={decidedBy(t) ? "" : "text-muted"}>
-                {deciders.get(decidedBy(t) ?? -1) ?? "—"}
+                {decidedBy(t) && deciders.has(decidedBy(t)!) ? (
+                  <PersonLink id={decidedBy(t)!} name={deciders.get(decidedBy(t)!)!} link={admin} />
+                ) : (
+                  "—"
+                )}
               </span>,
             ],
             actions:

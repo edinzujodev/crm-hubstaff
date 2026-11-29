@@ -1,4 +1,5 @@
 import { Avatar } from "@/components/avatar";
+import { PersonLink } from "@/components/person-link";
 import { GridEntryButton, type ManagedTimeOff } from "@/components/time-off-entry";
 import { eachDay, fmtShortDay, isWeekend } from "@/lib/days";
 import { KIND_LABEL, statusLabel, type TimeOffKind, type TimeOffStatus } from "@/lib/leave-days";
@@ -36,7 +37,8 @@ export type GridEntry = {
   manage?: ManagedTimeOff;
 };
 
-export type GridRow = { id: number; name: string; sub?: string; entries: GridEntry[] };
+/** `link`: the viewer may open this person's HR page. */
+export type GridRow = { id: number; name: string; sub?: string; link?: boolean; entries: GridEntry[] };
 
 const entryTitle = (name: string, e: GridEntry, d: string) =>
   `${name} · ${e.kind === "out" ? "Out" : KIND_LABEL[e.kind]}${e.halfDay ? " (half day)" : ""} · ${fmtShortDay(d)} · ${statusLabel(e.kind, e.status)}${e.note ? ` · ${e.note}` : ""}`;
@@ -82,7 +84,7 @@ export function VacationGrid({
             <div key={r.id} className="flex h-11 items-center gap-2.5 border-b border-border px-3 last:border-b-0 sm:px-4">
               <Avatar name={r.name} userId={r.id} size="sm" />
               <span className="min-w-0">
-                <span className="block truncate text-sm font-medium">{r.name}</span>
+                <PersonLink id={r.id} name={r.name} link={r.link} className="block truncate text-sm font-medium" />
                 {r.sub && <span className="block truncate text-[11px] text-muted">{r.sub}</span>}
               </span>
             </div>

@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { db, schema } from "@/db";
 import { AllowanceButton } from "@/components/allowance-button";
 import { Avatar } from "@/components/avatar";
+import { PersonLink } from "@/components/person-link";
 import { fmtNum } from "@/components/balance-tiles";
 import { DataGrid } from "@/components/data-grid";
 import { HrSuspense, HrTabs } from "@/components/hr-tabs";
@@ -84,7 +85,7 @@ async function BalancesContent() {
             cells: [
               <span key="p" className="flex items-center gap-2 font-medium">
                 <Avatar name={p.name} userId={p.id} size="sm" />
-                {p.name}
+                <PersonLink id={p.id} name={p.name} />
               </span>,
               <span key="a" className="tabular-nums" title={b.custom.days ? "Set by hand for this year" : undefined}>
                 {fmtNum(b.allowance)}

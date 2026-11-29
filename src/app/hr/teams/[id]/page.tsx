@@ -8,6 +8,7 @@ import { connection } from "next/server";
 import { and, asc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { TeamMembers } from "@/components/team-members";
+import { PersonLink } from "@/components/person-link";
 import { EditTeamButton } from "@/components/team-popups";
 import { WidgetBody } from "@/components/dashboard/widgets";
 import { canManageTeam, pageGuard } from "@/lib/auth";
@@ -59,7 +60,9 @@ async function TeamDetail({ params }: { params: Promise<{ id: string }> }) {
         <div>
           <h1 className="text-xl font-semibold">{team.name}</h1>
           <Crumb name={team.name} />
-          <p className="text-sm text-muted">Team lead: {leader?.name ?? "none yet"}</p>
+          <p className="text-sm text-muted">
+            Team lead: {leader ? <PersonLink id={leader.id} name={leader.name} className="text-foreground" /> : "none yet"}
+          </p>
         </div>
         <div className="flex gap-2">
           {admin && (

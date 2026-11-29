@@ -69,7 +69,7 @@ async function TimeOffContent({ params }: { params: Promise<{ m?: string; who?: 
         if (manages) entry.manage = { ...t, name: u.name };
         return entry;
       });
-    return { id: u.id, name: u.name, sub: u.jobTitle ?? (u.teamId ? teamName.get(u.teamId) : undefined), entries: mine };
+    return { id: u.id, name: u.name, link: full, sub: u.jobTitle ?? (u.teamId ? teamName.get(u.teamId) : undefined), entries: mine };
   });
   // The legend explains vacation and sick leave always, the other kinds once they appear.
   const kinds = [...TIME_OFF_KINDS.filter((k) => k === "vacation" || k === "sick" || shownKinds.has(k)), ...(shownKinds.has("out") ? (["out"] as const) : [])];

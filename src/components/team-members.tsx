@@ -4,6 +4,7 @@ import { Button } from "@/components/ui";
 import { useState, useTransition } from "react";
 import { setUserTeam } from "@/app/actions";
 import { Avatar } from "@/components/avatar";
+import { PersonLink } from "@/components/person-link";
 
 type Member = { id: number; name: string; email: string; isLeader: boolean };
 
@@ -26,7 +27,7 @@ export function TeamMembers({ members, canEdit }: { members: Member[]; canEdit: 
           <li key={m.id} className="flex items-center gap-3 py-2">
             <Avatar name={m.name} userId={m.id} size="sm" />
             <span className="flex-1">
-              <span className="text-sm font-medium">{m.name}</span>
+              <PersonLink id={m.id} name={m.name} className="text-sm font-medium" />
               {m.isLeader && <span className="ml-2 text-xs text-muted">Team lead</span>}
               <span className="block text-xs text-muted">{m.email}</span>
             </span>

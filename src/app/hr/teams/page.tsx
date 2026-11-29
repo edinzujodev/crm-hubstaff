@@ -4,6 +4,7 @@ import { asc } from "drizzle-orm";
 import { connection } from "next/server";
 import { db, schema } from "@/db";
 import { Avatar } from "@/components/avatar";
+import { PersonLink } from "@/components/person-link";
 import { HrSuspense, HrTabs } from "@/components/hr-tabs";
 import { TeamMenu } from "@/components/team-menu";
 import { NewTeamButton } from "@/components/team-popups";
@@ -22,7 +23,7 @@ function TeamMembers({ members, leaderId }: { members: User[]; leaderId: number 
             <Avatar name={m.name} userId={m.id} size="sm" />
             <span className="min-w-0">
               <span className="flex items-center gap-1.5 font-medium">
-                <span className="truncate">{m.name}</span>
+                <PersonLink id={m.id} name={m.name} className="truncate" />
                 {m.id === leaderId && (
                   <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">Team lead</span>
                 )}
@@ -76,7 +77,7 @@ async function TeamsContent() {
               leader ? (
                 <span key="l" className="flex items-center gap-2">
                   <Avatar name={leader.name} userId={leader.id} size="sm" />
-                  {leader.name}
+                  <PersonLink id={leader.id} name={leader.name} />
                 </span>
               ) : (
                 <span key="l" className="text-muted">
