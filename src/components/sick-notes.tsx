@@ -5,7 +5,6 @@ import { OverlayPanel } from "primereact/overlaypanel";
 import { useRef, useState, useTransition } from "react";
 import { deleteTimeOffDocument } from "@/app/hr/actions";
 import { useConfirm } from "@/components/confirm-modal";
-import { Button } from "@/components/ui";
 import type { TimeOffDocument } from "@/lib/time-off-documents";
 import { notify } from "@/lib/toast";
 
@@ -66,7 +65,8 @@ export function useAttachSickNote(timeOffId: number) {
  * A paperclip next to sick leave in a table: amber when no sick note has been handed in yet, otherwise a link that
  * opens the note (the first one when there are several; the tooltip names them all).
  */
-export function SickNoteIcon({ documents }: { documents: TimeOffDocument[] }) {
+export function SickNoteIcon({ documents, onRemove }: { documents: TimeOffDocument[]; onRemove?: (d: TimeOffDocument) => void }) {
+  if (onRemove && documents.length) return <SickNoteList documents={documents} onRemove={onRemove} />;
   if (!documents.length) {
     return (
       <span
@@ -98,38 +98,56 @@ export function SickNoteIcon({ documents }: { documents: TimeOffDocument[] }) {
   return <SickNoteList documents={documents} />;
 }
 
-/** Several files: the paperclip opens a small list of them, each opening in a new tab. */
-function SickNoteList({ documents }: { documents: TimeOffDocument[] }) {
+/**
+ * The paperclip opens a small list of the files, each opening in a new tab. With `onRemove` (also for a single file)
+ * each row gets a cross to remove it.
+ */
+function SickNoteList({ documents, onRemove }: { documents: TimeOffDocument[]; onRemove?: (d: TimeOffDocument) => void }) {
   const panel = useRef<OverlayPanel>(null);
+  const many = documents.length > 1;
   return (
     <>
       <button
         type="button"
         onClick={(e) => panel.current?.toggle(e)}
         className="flex cursor-pointer items-center gap-0.5 rounded text-muted hover:text-foreground"
-        title={`${documents.length} files: ${documents.map((d) => d.fileName).join(", ")}`}
-        aria-label={`Show the ${documents.length} sick note files`}
+        title={many ? `${documents.length} files: ${documents.map((d) => d.fileName).join(", ")}` : `Sick note: ${documents[0].fileName}`}
+        aria-label={many ? `Show the ${documents.length} sick note files` : "Show the sick note"}
         aria-haspopup
       >
         <i className="pi pi-paperclip text-xs" aria-hidden />
-        <span className="text-[10px] tabular-nums">{documents.length}</span>
+        {many && <span className="text-[10px] tabular-nums">{documents.length}</span>}
       </button>
       <OverlayPanel ref={panel} appendTo={typeof document === "undefined" ? undefined : document.body} pt={{ content: { className: "p-1" } }}>
         <p className="px-2 pb-1 pt-1.5 text-xs font-medium text-muted">Sick note</p>
         <ul className="min-w-56 max-w-80">
           {documents.map((d) => (
-            <li key={d.id}>
+            <li key={d.id} className="flex items-center gap-1">
               <a
                 href={`/api/time-off/documents/${d.id}`}
                 target="_blank"
                 rel="noopener"
                 onClick={() => panel.current?.hide()}
-                className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-foreground/5"
+                className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-foreground/5"
               >
                 <i className={`pi ${d.contentType === "application/pdf" ? "pi-file-pdf" : "pi-image"} text-muted`} aria-hidden />
                 <span className="min-w-0 flex-1 truncate">{d.fileName}</span>
                 <span className="shrink-0 text-xs text-muted">{fmtSize(d.size)}</span>
               </a>
+              {onRemove && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    panel.current?.hide();
+                    onRemove(d);
+                  }}
+                  aria-label={`Remove ${d.fileName}`}
+                  title="Remove"
+                  className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-foreground/5 hover:text-red-600"
+                >
+                  <i className="pi pi-times text-[10px]" aria-hidden />
+                </button>
+              )}
             </li>
           ))}
         </ul>
@@ -167,55 +185,21 @@ export function SickNotes({
   }
 
   if (!canEdit && !documents.length) return null;
+  const missing = !documents.length;
   return (
-    <div className={`flex flex-wrap items-center gap-2 ${removing ? "opacity-60" : ""}`}>
-      {documents.map((d) => (
-        <span
-          key={d.id}
-          className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-border bg-surface py-1 pl-2 pr-1 text-xs"
-        >
-          <i className={`pi ${d.contentType === "application/pdf" ? "pi-file-pdf" : "pi-image"} text-muted`} aria-hidden />
-          <a
-            href={`/api/time-off/documents/${d.id}`}
-            target="_blank"
-            rel="noopener"
-            className="max-w-48 truncate font-medium hover:underline"
-            title={`Open ${d.fileName}`}
-          >
-            {d.fileName}
-          </a>
-          <span className="text-muted">{fmtSize(d.size)}</span>
-          {canEdit && (
-            <button
-              type="button"
-              onClick={() => void remove(d)}
-              disabled={removing}
-              aria-label={`Remove ${d.fileName}`}
-              title="Remove"
-              className="flex h-5 w-5 cursor-pointer items-center justify-center rounded text-muted hover:bg-foreground/5 hover:text-red-600"
-            >
-              <i className="pi pi-times text-[10px]" aria-hidden />
-            </button>
-          )}
-        </span>
-      ))}
-      {canEdit && !documents.length && (
-        <span className="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
-          <i className="pi pi-exclamation-circle text-xs" aria-hidden />
-          No sick note yet
-        </span>
-      )}
+    <div className={`flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs ${removing ? "opacity-60" : ""}`}>
+      <SickNoteIcon documents={documents} onRemove={canEdit && !removing ? (d) => void remove(d) : undefined} />
+      {missing && <span className="font-medium text-amber-700 dark:text-amber-400">No sick note yet</span>}
       {canEdit && (
-        <Button
+        <button
           type="button"
-          size="small"
-          outlined
-          severity="secondary"
-          icon="pi pi-paperclip"
-          label={busy ? "Attaching…" : documents.length ? "Add another file" : "Attach sick note"}
-          disabled={busy}
           onClick={pick}
-        />
+          disabled={busy}
+          className="flex cursor-pointer items-center gap-1 font-medium text-primary hover:underline disabled:cursor-default disabled:opacity-60"
+        >
+          <i className="pi pi-plus text-[9px]" aria-hidden />
+          {busy ? "Attaching…" : missing ? "Attach" : "Add file"}
+        </button>
       )}
       {input}
       {confirmModal}

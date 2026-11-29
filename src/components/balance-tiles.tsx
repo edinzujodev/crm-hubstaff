@@ -17,14 +17,16 @@ const OTHER: Record<OtherKind, { label: string; dot: string }> = {
   unpaid: { label: "Unpaid", dot: "bg-zinc-400" },
 };
 
-/** One entry of the key under a card's number: a dot, a name, and its days. */
-function KeyItem({ dot, label, value, title }: { dot: string; label: string; value: number; title?: string }) {
+/** One figure under the vacation bar: its dot (the bar segment it matches), a name and the days. */
+function Figure({ dot, label, value }: { dot: string; label: string; value: number }) {
   return (
-    <li className="flex items-center gap-1.5" title={title}>
-      <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} aria-hidden />
-      {label}
-      <span className={`tabular-nums ${value ? "font-medium text-foreground" : ""}`}>{fmtNum(value)}</span>
-    </li>
+    <div className="min-w-0">
+      <dt className="flex items-center gap-1.5 truncate text-xs text-muted">
+        <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} aria-hidden />
+        {label}
+      </dt>
+      <dd className={`mt-0.5 text-lg font-semibold tabular-nums ${value ? "" : "text-muted"}`}>{fmtNum(value)}</dd>
+    </div>
   );
 }
 
@@ -39,6 +41,7 @@ function Card({
   year,
   value,
   unit,
+  sub,
   children,
 }: {
   icon: string;
@@ -47,6 +50,7 @@ function Card({
   year: number;
   value: number;
   unit: string;
+  sub?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -58,11 +62,14 @@ function Card({
         <h3 className="font-semibold">{title}</h3>
         <span className="ml-auto text-xs text-muted">{year}</span>
       </div>
-      <p className="flex items-baseline gap-2">
-        <span className="text-4xl font-semibold tabular-nums">{fmtNum(value)}</span>
-        <span className="text-sm text-muted">{unit}</span>
-      </p>
-      <div className="mt-auto space-y-2.5 text-xs text-muted">{children}</div>
+      <div>
+        <p className="flex items-baseline gap-2">
+          <span className="text-4xl font-semibold tabular-nums">{fmtNum(value)}</span>
+          <span className="text-sm font-medium">{unit}</span>
+        </p>
+        {sub && <p className="mt-0.5 text-xs text-muted">{sub}</p>}
+      </div>
+      <div className="space-y-4 text-xs text-muted">{children}</div>
     </section>
   );
 }
@@ -100,6 +107,11 @@ export function LeaveTiles({
   ].filter((p) => p.value > 0);
   const other = OTHER_KINDS.reduce((n, k) => n + taken[k], 0);
 
+  const free = Math.max(0, left - b.pending);
+  const shown = OTHER_KINDS.filter((k) => taken[k] > 0);
+  const none = OTHER_KINDS.filter((k) => !taken[k]);
+  const most = Math.max(1, ...shown.map((k) => taken[k]));
+
   return (
     <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
       <Card
@@ -108,20 +120,22 @@ export function LeaveTiles({
         title="Vacation"
         year={b.year}
         value={left}
-        unit={`${dayWord(left)} left of ${fmtNum(total)}`}
+        unit={`${dayWord(left)} left`}
+        sub={`Out of ${fmtDays(total)} for ${b.year}`}
       >
         <div
-          className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-foreground/10"
+          className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-foreground/10"
           role="img"
-          aria-label={`${fmtDays(b.used)} taken, ${fmtDays(b.pending)} waiting for approval, ${fmtDays(left)} left`}
+          aria-label={`${fmtDays(b.used)} taken, ${fmtDays(b.pending)} waiting for approval, ${fmtDays(free)} free to book`}
         >
           {total > 0 &&
             bar.map((p) => <span key={p.key} className={`h-full ${p.className}`} style={{ flexGrow: p.value, flexBasis: 0 }} />)}
         </div>
-        <ul className="flex flex-wrap gap-x-4 gap-y-1">
-          <KeyItem dot="bg-sky-500" label="Taken" value={b.used} />
-          <KeyItem dot="bg-sky-500/40" label="Waiting for approval" value={b.pending} />
-        </ul>
+        <dl className="grid grid-cols-3 gap-3">
+          <Figure dot="bg-sky-500" label="Taken" value={b.used} />
+          <Figure dot="bg-sky-500/40" label="Waiting" value={b.pending} />
+          <Figure dot="bg-foreground/15" label="Free to book" value={free} />
+        </dl>
         {carry && (
           <p className={`flex items-center gap-1.5 ${carry.warn ? "text-amber-700 dark:text-amber-400" : ""}`}>
             <i className="pi pi-history text-[11px]" aria-hidden />
@@ -136,13 +150,30 @@ export function LeaveTiles({
         title="Absences"
         year={b.year}
         value={other}
-        unit={`${dayWord(other)} in ${b.year}`}
+        unit={`${dayWord(other)} away`}
+        sub="Sick, personal, religious and unpaid days (not vacation)"
       >
-        <ul className="flex flex-wrap gap-x-4 gap-y-1">
-          {OTHER_KINDS.map((k) => (
-            <KeyItem key={k} dot={OTHER[k].dot} label={OTHER[k].label} value={taken[k]} title={KIND_LABEL[k]} />
-          ))}
-        </ul>
+        {shown.length ? (
+          <ul className="space-y-2">
+            {shown.map((k) => (
+              <li key={k} className="grid grid-cols-[6rem_1fr_auto] items-center gap-3" title={KIND_LABEL[k]}>
+                <span className="flex items-center gap-1.5 text-foreground">
+                  <span className={`h-2 w-2 shrink-0 rounded-full ${OTHER[k].dot}`} aria-hidden />
+                  {OTHER[k].label}
+                </span>
+                <span className="h-1.5 overflow-hidden rounded-full bg-foreground/10" aria-hidden>
+                  <span className={`block h-full rounded-full ${OTHER[k].dot}`} style={{ width: `${(taken[k] / most) * 100}%` }} />
+                </span>
+                <span className="font-medium tabular-nums text-foreground">{fmtDays(taken[k])}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>No absences in {b.year}.</p>
+        )}
+        {shown.length > 0 && none.length > 0 && (
+          <p>No {none.map((k) => OTHER[k].label.toLowerCase()).join(", ").replace(/, ([^,]*)$/, " or $1")} days.</p>
+        )}
         {absenceNotes}
       </Card>
     </div>
