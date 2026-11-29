@@ -34,7 +34,6 @@ const SERIES: StackSeries[] = [
 ];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
 const addDays = (day: string, n: number) => ymd(Number(day.slice(0, 4)), Number(day.slice(5, 7)), Number(day.slice(8, 10)) + n);
 /** The Monday of the week a day is in. */
@@ -97,17 +96,6 @@ function YearFilter({ id, year, min, max }: { id: number; year: number; min: num
         </nav>
       </div>
     </div>
-  );
-}
-
-function ChartCard({ title, sub, children, className = "" }: { title: string; sub?: string; children: React.ReactNode; className?: string }) {
-  return (
-    <section className={`card p-5 ${className}`}>
-      <SectionHead title={title} sub={sub} />
-      <div className="pt-4">
-        <ChartTip>{children}</ChartTip>
-      </div>
-    </section>
   );
 }
 
@@ -202,16 +190,15 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
     key: String(i),
     label: MONTHS[i],
     values: v,
-    context: [`${MONTHS_LONG[i]} ${year}`, ...listed(monthItems[i])].join("
-"),
+    context: [`${MONTHS_LONG[i]} ${year}`, ...listed(monthItems[i])].join("\n"),
   }));
-  // A month name under the first week that starts in it.
+  // A month name under the first week of each month (the first week of the year counts as January).
+  const monthOfWeek = (i: number) => (i < 0 ? -1 : Number((mondays[i] < yearStart ? yearStart : mondays[i]).slice(5, 7)) - 1);
   const weekColumns: StackColumn[] = mondays.map((m, i) => ({
     key: m,
-    label: m.slice(8, 10) <= "07" && m >= yearStart ? MONTHS[Number(m.slice(5, 7)) - 1] : i === 0 ? MONTHS[0] : "",
+    label: monthOfWeek(i) !== monthOfWeek(i - 1) ? MONTHS[monthOfWeek(i)] : "",
     values: byWeek.get(m)!,
-    context: [`Week of ${dmy(m)}`, ...listed(weekItems.get(m)!)].join("
-"),
+    context: [`Week of ${dmy(m)}`, ...listed(weekItems.get(m)!)].join("\n"),
   }));
   const yearColumns: StackColumn[] = byYear.map(({ year: y, v }) => ({ key: String(y), label: String(y), values: v, context: String(y) }));
 

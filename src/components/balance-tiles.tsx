@@ -71,15 +71,17 @@ export function LeaveTiles({
       <Box dot="bg-foreground/40" label="Total" value={all} unit={dayWord(all)}>
         Off in {b.year}
       </Box>
-      <Box dot="bg-sky-500" label="Vacation" value={left} of={total}>
-        {carryWarn ? (
-          <span className="text-amber-700 dark:text-amber-400" title={`Carried over from ${b.year - 1}`}>
+      <Box dot="bg-sky-500" label="Vacation" value={b.used} of={total} unit={`${dayWord(total)} taken`}>
+        <span className="flex flex-wrap gap-x-1.5">
+          <span>
+            <span className="font-medium text-foreground tabular-nums">{fmtNum(left)}</span> left
+          </span>
+          {b.pending > 0 && <span>· {fmtNum(b.pending)} waiting</span>}
+        </span>
+        {carryWarn && (
+          <span className="mt-0.5 block text-amber-700 dark:text-amber-400" title={`Carried over from ${b.year - 1}`}>
             {fmtDays(b.carriedOver)} to use by {fmtLongDay(b.carryOverUntil)}
           </span>
-        ) : b.pending ? (
-          <>Left · {fmtNum(b.pending)} waiting</>
-        ) : (
-          "Left"
         )}
       </Box>
       <Box dot="bg-rose-500" label="Sick" value={taken.sick} unit={dayWord(taken.sick)}>
