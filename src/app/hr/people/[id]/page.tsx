@@ -21,7 +21,7 @@ import { config } from "@/lib/config";
 import { dmy, fmtDays, fmtRange, weekday, ymd } from "@/lib/days";
 import { localDay } from "@/lib/format";
 import { daysOffBetween } from "@/lib/holidays";
-import { balanceFor, canManagePerson, countDays, KIND_LABEL, TIME_OFF_KINDS, workingDays, type TimeOffKind } from "@/lib/time-off";
+import { balanceFor, canDecide, canManagePerson, countDays, KIND_LABEL, TIME_OFF_KINDS, workingDays, type TimeOffKind } from "@/lib/time-off";
 import { documentsFor } from "@/lib/time-off-documents";
 
 /** The kinds of time off in the charts: always this order and these colours (checked for colour blindness and contrast in light and dark). */
@@ -221,6 +221,8 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
       cancellable: false,
     }));
 
+  // A team lead looks at their own page too, but can't decide their own requests.
+  const decides = canDecide(auth, person);
   const leaderIds = new Set(allTeams.map((t) => t.leaderId).filter((v) => v !== null));
   const admin = auth.role === "super_admin";
 
@@ -279,7 +281,7 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
               </span>
             )}
             {waiting.length > 0 && (
-              <Link href="/hr/requests" className="ml-auto flex items-center gap-1.5 font-medium text-amber-700 hover:underline dark:text-amber-400">
+              <Link href={decides ? "#requests" : "/hr/requests"} className="ml-auto flex items-center gap-1.5 font-medium text-amber-700 hover:underline dark:text-amber-400">
                 <i className="pi pi-inbox text-xs" aria-hidden />
                 {waiting.length} {waiting.length === 1 ? "request" : "requests"} waiting for approval
               </Link>
@@ -370,14 +372,17 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
         </ChartCard>
       </div>
 
-      <section className="card overflow-hidden p-5 pb-0">
-        <SectionHead title={`Requests in ${year}`} sub="To change or withdraw one, go to Requests">
+      <section id="requests" className="card scroll-mt-4 overflow-hidden p-5 pb-0">
+        <SectionHead
+          title={`Requests in ${year}`}
+          sub={decides ? "Approve or reject waiting ones here; change or withdraw on Requests" : "To change or withdraw one, go to Requests"}
+        >
           <Link href="/hr/requests" className="text-sm text-muted hover:text-foreground hover:underline">
             Open Requests
           </Link>
         </SectionHead>
         <div className="-mx-5">
-          <LeaveRequests items={requests} empty={`${person.name} has no time off in ${year}.`} />
+          <LeaveRequests items={requests} empty={`${person.name} has no time off in ${year}.`} decideFor={decides ? person.name : undefined} />
         </div>
       </section>
     </div>

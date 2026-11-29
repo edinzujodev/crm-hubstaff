@@ -1,5 +1,5 @@
 import { SickNotes } from "@/components/sick-notes";
-import { RequestStatus } from "@/components/time-off";
+import { DecideButtons, RequestStatus } from "@/components/time-off";
 import type { TimeOffDocument } from "@/lib/time-off-documents";
 import { fmtDays, fmtRange } from "@/lib/days";
 import { KIND_LABEL, type TimeOffKind, type TimeOffStatus } from "@/lib/leave-days";
@@ -74,7 +74,16 @@ function Decision({ t }: { t: LeaveRequest }) {
  * Time off, newest first. Each request reads as one line: a calendar leaf with the dates, the kind and how long, the
  * exact dates, and the status (and Withdraw) on the right; who decided and the sick note under it.
  */
-export function LeaveRequests({ items, empty = "You haven't asked for any time off yet." }: { items: LeaveRequest[]; empty?: string }) {
+export function LeaveRequests({
+  items,
+  empty = "You haven't asked for any time off yet.",
+  decideFor,
+}: {
+  items: LeaveRequest[];
+  empty?: string;
+  /** The person's name, when the viewer approves their time off: waiting requests get Approve and Reject. */
+  decideFor?: string;
+}) {
   if (!items.length) {
     return <p className="px-5 py-6 text-sm text-muted">{empty}</p>;
   }
@@ -99,8 +108,9 @@ export function LeaveRequests({ items, empty = "You haven't asked for any time o
               </div>
             )}
           </div>
-          <div className="flex shrink-0 flex-col items-end gap-2 sm:flex-row sm:items-start">
+          <div className="flex shrink-0 flex-col items-end gap-2">
             <RequestStatus id={t.id} kind={t.kind} status={t.status} cancellable={t.cancellable} />
+            {decideFor && t.status === "pending" && <DecideButtons id={t.id} name={decideFor} />}
           </div>
         </li>
       ))}
