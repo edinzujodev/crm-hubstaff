@@ -18,7 +18,7 @@ import { SectionHead } from "@/components/section-head";
 import { KindBadge } from "@/components/time-off";
 import { pageGuard } from "@/lib/auth";
 import { config } from "@/lib/config";
-import { dmy, fmtDays, fmtRange, weekday, ymd } from "@/lib/days";
+import { dmy, fmtDays, fmtRange, ymd } from "@/lib/days";
 import { localDay } from "@/lib/format";
 import { daysOffBetween } from "@/lib/holidays";
 import { balanceFor, canDecide, canManagePerson, countDays, KIND_LABEL, TIME_OFF_KINDS, workingDays, type TimeOffKind } from "@/lib/time-off";
@@ -34,10 +34,6 @@ const SERIES: StackSeries[] = [
 ];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-
-const addDays = (day: string, n: number) => ymd(Number(day.slice(0, 4)), Number(day.slice(5, 7)), Number(day.slice(8, 10)) + n);
-/** The Monday of the week a day is in. */
-const mondayOf = (day: string) => addDays(day, -((weekday(day) + 6) % 7));
 
 const zero = () => Object.fromEntries(TIME_OFF_KINDS.map((k) => [k, 0])) as Record<TimeOffKind, number>;
 
@@ -101,7 +97,7 @@ function YearFilter({ id, year, min, max }: { id: number; year: number; min: num
 
 /**
  * One person's time off, for their team lead or a super admin: the year's balance, how their days off spread over the
- * months, sick leave by weekday, the last few years side by side, and every request of the year.
+ * months, the last few years side by side, and every request of the year.
  */
 async function PersonContent({ params, search }: { params: Promise<{ id: string }>; search: Promise<{ year?: string }> }) {
   await connection();
@@ -148,14 +144,10 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
   const approved = history.filter((t) => t.status === "approved");
   const inYear = approved.filter((t) => t.startDate <= yearEnd && t.endDate >= yearStart);
 
-  // Days taken this year by kind, by month and by week (weeks start on Monday), and which time off falls in each.
+  // Days taken this year by kind and by month, and which time off falls in each month.
   const taken = zero();
   const byMonth = MONTHS.map(() => zero());
   const monthItems = MONTHS.map(() => new Set<(typeof inYear)[number]>());
-  const mondays: string[] = [];
-  for (let d = mondayOf(yearStart); d <= yearEnd; d = addDays(d, 7)) mondays.push(d);
-  const byWeek = new Map(mondays.map((m) => [m, zero()]));
-  const weekItems = new Map(mondays.map((m) => [m, new Set<(typeof inYear)[number]>()]));
   for (const t of inYear) {
     const weight = t.halfDay ? 0.5 : 1;
     for (const d of workingDays(t, daysOff, yearStart, yearEnd)) {
@@ -163,8 +155,6 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
       taken[t.kind] += weight;
       byMonth[m][t.kind] += weight;
       monthItems[m].add(t);
-      byWeek.get(mondayOf(d))![t.kind] += weight;
-      weekItems.get(mondayOf(d))!.add(t);
     }
   }
   // The time off in a column, for its tooltip: "Sick leave 18/11/2026 – 20/11/2026", at most four lines.
@@ -191,14 +181,6 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
     label: MONTHS[i],
     values: v,
     context: [`${MONTHS_LONG[i]} ${year}`, ...listed(monthItems[i])].join("\n"),
-  }));
-  // A month name under the first week of each month (the first week of the year counts as January).
-  const monthOfWeek = (i: number) => (i < 0 ? -1 : Number((mondays[i] < yearStart ? yearStart : mondays[i]).slice(5, 7)) - 1);
-  const weekColumns: StackColumn[] = mondays.map((m, i) => ({
-    key: m,
-    label: monthOfWeek(i) !== monthOfWeek(i - 1) ? MONTHS[monthOfWeek(i)] : "",
-    values: byWeek.get(m)!,
-    context: [`Week of ${dmy(m)}`, ...listed(weekItems.get(m)!)].join("\n"),
   }));
   const yearColumns: StackColumn[] = byYear.map(({ year: y, v }) => ({ key: String(y), label: String(y), values: v, context: String(y) }));
 
@@ -312,7 +294,7 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
         }
       />
 
-      {/* Days off by week, month or year (one card, a switch). */}
+      {/* Days off by month or by year (one card, a switch). */}
       <section className="card p-5">
         <ChartTip>
           <ChartViews
@@ -328,20 +310,6 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
                     columns={monthColumns}
                     ariaLabel={`Days off per month in ${year}, by kind`}
                     empty={`No time off in ${year}.`}
-                  />
-                ),
-              },
-              {
-                key: "week",
-                label: "By week",
-                sub: `Every week of ${year}, in working days. Hover a column for the dates.`,
-                chart: (
-                  <StackedColumns
-                    series={SERIES}
-                    columns={weekColumns}
-                    ariaLabel={`Days off per week in ${year}, by kind`}
-                    empty={`No time off in ${year}.`}
-                    showTotals={false}
                   />
                 ),
               },
