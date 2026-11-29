@@ -21,6 +21,7 @@ export function StackedColumns({
   ariaLabel,
   empty,
   width = 960,
+  showTotals = true,
 }: {
   series: StackSeries[];
   columns: StackColumn[];
@@ -28,6 +29,8 @@ export function StackedColumns({
   empty: string;
   /** Drawing width: about the width the chart gets on a wide screen, so its text stays the same size (480 for half a row). */
   width?: number;
+  /** The total above every column (off for many thin columns, where the tooltip has it). */
+  showTotals?: boolean;
 }) {
   const totals = columns.map((c) => series.reduce((n, s) => n + (c.values[s.key] ?? 0), 0));
   const max = Math.max(0, ...totals);
@@ -42,6 +45,7 @@ export function StackedColumns({
             <li key={s.key} className="flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-sm" style={{ background: s.color }} aria-hidden />
               {s.label}
+              <span className="font-medium tabular-nums text-foreground">{fmt(columns.reduce((n, c) => n + (c.values[s.key] ?? 0), 0))}</span>
             </li>
           ))}
         </ul>
@@ -49,7 +53,7 @@ export function StackedColumns({
       {max === 0 ? (
         <p className="py-10 text-center text-sm text-muted">{empty}</p>
       ) : (
-        <Plot series={series} columns={columns} totals={totals} max={max} ariaLabel={ariaLabel} W={width} />
+        <Plot series={series} columns={columns} totals={totals} max={max} ariaLabel={ariaLabel} W={width} showTotals={showTotals} />
       )}
     </div>
   );
@@ -62,6 +66,7 @@ function Plot({
   max,
   ariaLabel,
   W,
+  showTotals,
 }: {
   series: StackSeries[];
   columns: StackColumn[];
@@ -69,6 +74,7 @@ function Plot({
   max: number;
   ariaLabel: string;
   W: number;
+  showTotals: boolean;
 }) {
   // Whole days on the axis.
   const nice = niceScale(max, 3);
@@ -122,14 +128,16 @@ function Plot({
                 />
               );
             })}
-            {totals[i] > 0 && (
+            {showTotals && totals[i] > 0 && (
               <text x={x + bw / 2} y={y(totals[i]) - 6} textAnchor="middle" fontSize={11} fontWeight={600} fill="var(--foreground)" pointerEvents="none">
                 {fmt(totals[i])}
               </text>
             )}
-            <text x={M.left + i * slot + slot / 2} y={H - 8} textAnchor="middle" fontSize={11} fill="var(--viz-muted)">
-              {c.label}
-            </text>
+            {c.label && (
+              <text x={M.left + i * slot + slot / 2} y={H - 8} textAnchor="middle" fontSize={11} fill="var(--viz-muted)">
+                {c.label}
+              </text>
+            )}
           </g>
         );
       })}

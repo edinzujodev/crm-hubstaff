@@ -36,6 +36,10 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
+const addDays = (day: string, n: number) => ymd(Number(day.slice(0, 4)), Number(day.slice(5, 7)), Number(day.slice(8, 10)) + n);
+/** The Monday of the week a day is in. */
+const mondayOf = (day: string) => addDays(day, -((weekday(day) + 6) % 7));
+
 const zero = () => Object.fromEntries(TIME_OFF_KINDS.map((k) => [k, 0])) as Record<TimeOffKind, number>;
 
 /** "2 years 3 months" since a start day. */
@@ -156,18 +160,30 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
   const approved = history.filter((t) => t.status === "approved");
   const inYear = approved.filter((t) => t.startDate <= yearEnd && t.endDate >= yearStart);
 
-  // Days taken this year by kind, by month, and sick days by weekday.
+  // Days taken this year by kind, by month and by week (weeks start on Monday), and which time off falls in each.
   const taken = zero();
   const byMonth = MONTHS.map(() => zero());
-  const sickByWeekday = [0, 0, 0, 0, 0];
+  const monthItems = MONTHS.map(() => new Set<(typeof inYear)[number]>());
+  const mondays: string[] = [];
+  for (let d = mondayOf(yearStart); d <= yearEnd; d = addDays(d, 7)) mondays.push(d);
+  const byWeek = new Map(mondays.map((m) => [m, zero()]));
+  const weekItems = new Map(mondays.map((m) => [m, new Set<(typeof inYear)[number]>()]));
   for (const t of inYear) {
     const weight = t.halfDay ? 0.5 : 1;
     for (const d of workingDays(t, daysOff, yearStart, yearEnd)) {
+      const m = Number(d.slice(5, 7)) - 1;
       taken[t.kind] += weight;
-      byMonth[Number(d.slice(5, 7)) - 1][t.kind] += weight;
-      if (t.kind === "sick") sickByWeekday[weekday(d) - 1] += weight;
+      byMonth[m][t.kind] += weight;
+      monthItems[m].add(t);
+      byWeek.get(mondayOf(d))![t.kind] += weight;
+      weekItems.get(mondayOf(d))!.add(t);
     }
   }
+  // The time off in a column, for its tooltip: "Sick leave 18/11/2026 – 20/11/2026", at most four lines.
+  const listed = (items: Set<(typeof inYear)[number]>) => {
+    const lines = [...items].map((t) => `${KIND_LABEL[t.kind]} ${fmtRange(t.startDate, t.endDate)}`);
+    return lines.length > 4 ? [...lines.slice(0, 3), `and ${lines.length - 3} more`] : lines;
+  };
   const byYear = Array.from({ length: year - fromYear + 1 }, (_, i) => fromYear + i).map((y) => {
     const v = zero();
     for (const t of approved) v[t.kind] += countDays(t, daysOff, ymd(y, 1, 1), ymd(y, 12, 31));
@@ -186,13 +202,16 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
     key: String(i),
     label: MONTHS[i],
     values: v,
-    context: `${MONTHS_LONG[i]} ${year}`,
+    context: [`${MONTHS_LONG[i]} ${year}`, ...listed(monthItems[i])].join("
+"),
   }));
-  const weekdayColumns: StackColumn[] = sickByWeekday.map((n, i) => ({
-    key: String(i),
-    label: WEEKDAYS[i].slice(0, 3),
-    values: { sick: n },
-    context: `${WEEKDAYS[i]}s in ${year}`,
+  // A month name under the first week that starts in it.
+  const weekColumns: StackColumn[] = mondays.map((m, i) => ({
+    key: m,
+    label: m.slice(8, 10) <= "07" && m >= yearStart ? MONTHS[Number(m.slice(5, 7)) - 1] : i === 0 ? MONTHS[0] : "",
+    values: byWeek.get(m)!,
+    context: [`Week of ${dmy(m)}`, ...listed(weekItems.get(m)!)].join("
+"),
   }));
   const yearColumns: StackColumn[] = byYear.map(({ year: y, v }) => ({ key: String(y), label: String(y), values: v, context: String(y) }));
 
@@ -306,55 +325,56 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
         }
       />
 
-      {/* Days off by month or by year (one card, a switch), and next to it the weekdays of sick leave. */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <section className="card p-5 lg:col-span-2">
-          <ChartTip>
-            <ChartViews
-              title="Days off"
-              views={[
-                {
-                  key: "month",
-                  label: "By month",
-                  sub: `Approved time off and sick leave in ${year}, in working days`,
-                  chart: (
-                    <StackedColumns
-                      series={SERIES}
-                      columns={monthColumns}
-                      ariaLabel={`Days off per month in ${year}, by kind`}
-                      empty={`No time off in ${year}.`}
-                      width={640}
-                    />
-                  ),
-                },
-                {
-                  key: "year",
-                  label: "By year",
-                  sub: byYear.length > 1 ? `${fromYear} to ${year}, by kind, in working days` : `${year}, by kind, in working days`,
-                  chart: (
-                    <StackedColumns
-                      series={SERIES}
-                      columns={yearColumns}
-                      ariaLabel={`Days off per year from ${fromYear} to ${year}, by kind`}
-                      empty="No time off yet."
-                      width={640}
-                    />
-                  ),
-                },
-              ]}
-            />
-          </ChartTip>
-        </section>
-        <ChartCard title="Sick days by weekday" sub={`Which days sick leave fell on in ${year}`}>
-          <StackedColumns
-            series={SERIES.filter((s) => s.key === "sick")}
-            columns={weekdayColumns}
-            ariaLabel={`Sick days per weekday in ${year}`}
-            empty={`No sick leave in ${year}.`}
-            width={320}
+      {/* Days off by week, month or year (one card, a switch). */}
+      <section className="card p-5">
+        <ChartTip>
+          <ChartViews
+            title="Days off"
+            views={[
+              {
+                key: "month",
+                label: "By month",
+                sub: `Approved time off and sick leave in ${year}, in working days. Hover a column for the dates.`,
+                chart: (
+                  <StackedColumns
+                    series={SERIES}
+                    columns={monthColumns}
+                    ariaLabel={`Days off per month in ${year}, by kind`}
+                    empty={`No time off in ${year}.`}
+                  />
+                ),
+              },
+              {
+                key: "week",
+                label: "By week",
+                sub: `Every week of ${year}, in working days. Hover a column for the dates.`,
+                chart: (
+                  <StackedColumns
+                    series={SERIES}
+                    columns={weekColumns}
+                    ariaLabel={`Days off per week in ${year}, by kind`}
+                    empty={`No time off in ${year}.`}
+                    showTotals={false}
+                  />
+                ),
+              },
+              {
+                key: "year",
+                label: "By year",
+                sub: byYear.length > 1 ? `${fromYear} to ${year}, by kind, in working days` : `${year}, by kind, in working days`,
+                chart: (
+                  <StackedColumns
+                    series={SERIES}
+                    columns={yearColumns}
+                    ariaLabel={`Days off per year from ${fromYear} to ${year}, by kind`}
+                    empty="No time off yet."
+                  />
+                ),
+              },
+            ]}
           />
-        </ChartCard>
-      </div>
+        </ChartTip>
+      </section>
 
       <section id="requests" className="card scroll-mt-4 overflow-hidden p-5 pb-0">
         <SectionHead
