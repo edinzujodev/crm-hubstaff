@@ -14,8 +14,11 @@ import { cancelTimeOff } from "@/app/hr/actions";
 import { fmtDays, fmtRange } from "@/lib/days";
 import { KIND_LABEL, statusLabel, type TimeOffStatus } from "@/lib/leave-days";
 import { notify } from "@/lib/toast";
+import { RowMenu, type RowMenuItem } from "@/components/row-menu";
+import { useAttachSickNote } from "@/components/sick-notes";
 import {
   TimeOffForm,
+  useWithdrawTimeOff,
   type TimeOffEdit,
   type TimeOffFormContext,
 } from "@/components/time-off";
@@ -172,14 +175,33 @@ export function GridEntryButton({
   );
 }
 
-/** "Change" in a list row: opens the form straight away. */
-export function ChangeTimeOffButton({ t }: { t: ManagedTimeOff }) {
+/**
+ * The ⋯ menu at the end of a time-off row on HR → Requests: Change, Withdraw (while it isn't over) and, for sick
+ * leave, Attach sick note. One small button per row instead of a row of buttons.
+ */
+export function TimeOffRowMenu({ t, canWithdraw, sick }: { t: ManagedTimeOff; canWithdraw: boolean; sick: boolean }) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
+  const [gone, withdraw, confirmModal] = useWithdrawTimeOff(t.id, "other");
+  const note = useAttachSickNote(t.id);
+  if (gone) {
+    return (
+      <span data-pending="" className="text-xs font-medium text-muted">
+        Withdrawn
+      </span>
+    );
+  }
+  const items: RowMenuItem[] = [
+    { label: "Change", icon: "pi pi-pencil", onSelect: () => setOpen(true) },
+    ...(sick ? [{ label: note.busy ? "Attaching…" : "Attach sick note", icon: "pi pi-paperclip", onSelect: note.pick }] : []),
+    ...(canWithdraw ? [{ label: "Withdraw", icon: "pi pi-undo", danger: true, onSelect: () => void withdraw() }] : []),
+  ];
   return (
     <>
-      <Button size="small" outlined severity="secondary" icon="pi pi-pencil" label="Change" onClick={() => setOpen(true)} />
+      <RowMenu label={`Actions for ${t.name}'s ${KIND_LABEL[t.kind].toLowerCase()}`} items={items} />
       {open && <ManageTimeOff t={t} startEditing onClose={close} />}
+      {note.input}
+      {confirmModal}
     </>
   );
 }

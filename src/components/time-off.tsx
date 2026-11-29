@@ -424,7 +424,7 @@ export function TimeOffButton({
  * "own" is the person taking back their own request or time off; "other" is an approver taking back someone else's
  * (they get a notification). Both are called withdrawing. The "Are you sure?" modal comes back too, for the caller to render.
  */
-function useWithdrawTimeOff(id: number, mode: "own" | "other", pending = false) {
+export function useWithdrawTimeOff(id: number, mode: "own" | "other", pending = false) {
   const [gone, setGone] = useOptimistic(false);
   const [, startTransition] = useTransition();
   const [ask, confirmModal] = useConfirm();
@@ -456,24 +456,6 @@ function useWithdrawTimeOff(id: number, mode: "own" | "other", pending = false) 
     });
   };
   return [gone, run, confirmModal] as const;
-}
-
-/** An approver taking back someone's time off. `data-pending` lets the row fade (has-data-pending:) until the server confirms. */
-export function WithdrawTimeOffButton({ id }: { id: number }) {
-  const [gone, withdraw, confirmModal] = useWithdrawTimeOff(id, "other");
-  if (gone) {
-    return (
-      <span data-pending="" className="text-xs font-medium text-muted">
-        Withdrawn
-      </span>
-    );
-  }
-  return (
-    <>
-      <Button size="small" outlined severity="danger" label="Withdraw" onClick={() => void withdraw()} />
-      {confirmModal}
-    </>
-  );
 }
 
 const STATUS_DOT: Record<TimeOffStatus, [string, string]> = {
