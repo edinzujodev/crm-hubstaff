@@ -70,9 +70,20 @@ function Card({
 /**
  * This year at a glance, in two cards. Vacation: the days left out of the year's total, with a bar of the days taken
  * and waiting for approval (the rest of the bar is what is left). Absences: all other days taken this year, by
- * kind. `taken` holds the approved days of each kind this year.
+ * kind. `taken` holds the approved days of each kind this year. `absenceNotes`: more lines at the bottom of the
+ * Absences card (HR's page about a person adds how often they were off sick and the sick notes).
  */
-export function LeaveTiles({ b, taken, today }: { b: Balance; taken: Record<TimeOffKind, number>; today: string }) {
+export function LeaveTiles({
+  b,
+  taken,
+  today,
+  absenceNotes,
+}: {
+  b: Balance;
+  taken: Record<TimeOffKind, number>;
+  today: string;
+  absenceNotes?: React.ReactNode;
+}) {
   const total = b.allowance + b.carriedOver - b.expired;
   const left = Math.max(0, b.left);
   const carry = b.carriedOver
@@ -132,6 +143,7 @@ export function LeaveTiles({ b, taken, today }: { b: Balance; taken: Record<Time
             <KeyItem key={k} dot={OTHER[k].dot} label={OTHER[k].label} value={taken[k]} title={KIND_LABEL[k]} />
           ))}
         </ul>
+        {absenceNotes}
       </Card>
     </div>
   );

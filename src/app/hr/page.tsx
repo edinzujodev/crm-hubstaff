@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { connection } from "next/server";
 import { HrCalendar, NewEventButton } from "@/components/hr-calendar";
 import { BlockDaysButton } from "@/components/holiday-actions";
@@ -73,12 +72,6 @@ async function CalendarContent({ params }: { params: Promise<{ m?: string; who?:
             <Legend tone="bg-pink-500/40" label="Birthday" />
             <Legend tone="bg-indigo-500/40" label="Work anniversary" />
             <Legend tone="bg-red-500/40" label="Blocked for time off" />
-            <span className="ml-auto">
-              Who is away:{" "}
-              <Link href="/hr/time-off" className="underline hover:text-foreground">
-                Time off
-              </Link>
-            </span>
           </>
         }
       />

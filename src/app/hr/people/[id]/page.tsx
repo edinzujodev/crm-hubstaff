@@ -6,7 +6,7 @@ import { asc, desc, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { Avatar } from "@/components/avatar";
 import { BackButton } from "@/components/back-button";
-import { fmtNum, LeaveTiles } from "@/components/balance-tiles";
+import { LeaveTiles } from "@/components/balance-tiles";
 import { ChartTip } from "@/components/charts/chart-tip";
 import { StackedColumns, type StackColumn, type StackSeries } from "@/components/charts/stacked-columns";
 import { Crumb } from "@/components/crumb";
@@ -70,16 +70,6 @@ function YearSwitch({ id, year, min, max }: { id: number; year: number; min: num
         </span>
       )}
     </span>
-  );
-}
-
-function Stat({ label, value, sub, warn }: { label: string; value: string; sub?: string; warn?: boolean }) {
-  return (
-    <div className="px-4 py-3">
-      <p className="text-xs text-muted">{label}</p>
-      <p className={`mt-0.5 text-xl font-semibold tabular-nums ${warn ? "text-amber-700 dark:text-amber-400" : ""}`}>{value}</p>
-      {sub && <p className="truncate text-xs text-muted">{sub}</p>}
-    </div>
   );
 }
 
@@ -161,9 +151,9 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
     return { year: y, v };
   });
 
-  const totalOff = TIME_OFF_KINDS.reduce((n, k) => n + taken[k], 0);
   const sickSpells = inYear.filter((t) => t.kind === "sick");
-  const longest = inYear.reduce<{ days: number; t: (typeof inYear)[number] | null }>(
+  // The longest absence (vacation left out: that is planned).
+  const longest = inYear.filter((t) => t.kind !== "vacation").reduce<{ days: number; t: (typeof inYear)[number] | null }>(
     (best, t) => {
       const n = countDays(t, daysOff);
       return n > best.days ? { days: n, t } : best;
@@ -275,27 +265,35 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
         <YearSwitch id={id} year={year} min={firstYear} max={lastYear} />
       </div>
 
-      <LeaveTiles b={balance} taken={taken} today={today} />
-
-      <section className="card grid grid-cols-2 divide-border sm:grid-cols-4 sm:divide-x [&>*:nth-child(n+3)]:border-t [&>*:nth-child(n+3)]:border-border sm:[&>*:nth-child(n+3)]:border-t-0">
-        <Stat label="Days off" value={fmtNum(totalOff)} sub="All kinds, working days" />
-        <Stat
-          label="Times off sick"
-          value={String(sickSpells.length)}
-          sub={sickSpells.length ? `${fmtDays(taken.sick)} in all` : "None this year"}
-        />
-        <Stat
-          label="Longest absence"
-          value={longest.t ? fmtNum(longest.days) : "–"}
-          sub={longest.t ? `${KIND_LABEL[longest.t.kind]}, ${fmtRange(longest.t.startDate, longest.t.endDate)}` : "No time off yet"}
-        />
-        <Stat
-          label="Sick notes missing"
-          value={String(noNote.length)}
-          sub={noNote.length ? "Sick leave without a note" : "All handed in"}
-          warn={noNote.length > 0}
-        />
-      </section>
+      <LeaveTiles
+        b={balance}
+        taken={taken}
+        today={today}
+        absenceNotes={
+          <ul className="space-y-1 border-t border-border pt-2.5">
+            <li className="flex items-center gap-1.5">
+              <i className="pi pi-heart text-[11px]" aria-hidden />
+              {sickSpells.length
+                ? `Off sick ${sickSpells.length} ${sickSpells.length === 1 ? "time" : "times"}`
+                : "Not off sick this year"}
+            </li>
+            {longest.t && (
+              <li className="flex items-center gap-1.5">
+                <i className="pi pi-arrows-h text-[11px]" aria-hidden />
+                Longest: {fmtDays(longest.days)}, {KIND_LABEL[longest.t.kind].toLowerCase()} {fmtRange(longest.t.startDate, longest.t.endDate)}
+              </li>
+            )}
+            {sickSpells.length > 0 && (
+              <li className={`flex items-center gap-1.5 ${noNote.length ? "font-medium text-amber-700 dark:text-amber-400" : ""}`}>
+                <i className={`pi ${noNote.length ? "pi-exclamation-circle" : "pi-paperclip"} text-[11px]`} aria-hidden />
+                {noNote.length
+                  ? `${noNote.length} sick ${noNote.length === 1 ? "note" : "notes"} missing`
+                  : "All sick notes handed in"}
+              </li>
+            )}
+          </ul>
+        }
+      />
 
       <ChartCard title="Days off by month" sub={`Approved time off and sick leave in ${year}, in working days`}>
         <StackedColumns series={SERIES} columns={monthColumns} ariaLabel={`Days off per month in ${year}, by kind`} empty={`No time off in ${year}.`} />
