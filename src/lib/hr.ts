@@ -31,3 +31,14 @@ export async function managedPeople(a: Auth) {
     .where(scope)
     .orderBy(asc(schema.users.name));
 }
+
+/**
+ * Everyone whose time off this person sees in full on the HR pages: the people they manage, and themselves (a team
+ * lead is part of their team too, even though their own requests go to the lead above).
+ */
+export async function hrPeople(a: Auth) {
+  const managed = await managedPeople(a);
+  if (managed.some((p) => p.id === a.user.id)) return managed;
+  const me = { id: a.user.id, name: a.user.name, teamId: a.user.teamId, annual: a.user.annualLeaveDays };
+  return [...managed, me].sort((x, y) => x.name.localeCompare(y.name));
+}

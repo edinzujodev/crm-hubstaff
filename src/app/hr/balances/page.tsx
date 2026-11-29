@@ -12,8 +12,8 @@ import { config } from "@/lib/config";
 import { ymd } from "@/lib/days";
 import { localDay } from "@/lib/format";
 import { daysOffBetween } from "@/lib/holidays";
-import { managedPeople } from "@/lib/hr";
-import { balancesFor, countDays } from "@/lib/time-off";
+import { hrPeople } from "@/lib/hr";
+import { balancesFor, canDecide, countDays } from "@/lib/time-off";
 
 /**
  * Vacation days per person this year: allowance, carried over, taken, waiting and left, and next to them the sick
@@ -26,12 +26,12 @@ async function BalancesContent() {
   const admin = auth.role === "super_admin";
   const today = localDay(new Date(), config.timeZone);
   const year = Number(today.slice(0, 4));
-  // A super admin also sees (and sets) their own days here.
+  // Everyone sees their own days here too; a super admin also sets them (a team lead's are set above them).
   const everyone = admin
     ? await db
         .select({ id: schema.users.id, name: schema.users.name, teamId: schema.users.teamId, annual: schema.users.annualLeaveDays })
         .from(schema.users)
-    : await managedPeople(auth);
+    : await hrPeople(auth);
   const ids = everyone.map((p) => p.id);
   const [yearStart, yearEnd] = [ymd(year, 1, 1), ymd(year, 12, 31)];
   const [balances, allowanceRows, sickRows, daysOff] = await Promise.all([
@@ -109,7 +109,7 @@ async function BalancesContent() {
                 {sick.get(p.id) ? fmtNum(sick.get(p.id)!) : "—"}
               </span>,
             ],
-            actions: (
+            actions: canDecide(auth, p) ? (
               <AllowanceButton
                 data={{
                   userId: p.id,
@@ -122,7 +122,7 @@ async function BalancesContent() {
                   computedCarry: b.carryWorkedOut,
                 }}
               />
-            ),
+            ) : undefined,
           };
         })}
       />

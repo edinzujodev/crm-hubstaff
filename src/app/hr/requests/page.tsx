@@ -14,7 +14,7 @@ import { config } from "@/lib/config";
 import { fmtLongDay, fmtRange, ymd } from "@/lib/days";
 import { localDay } from "@/lib/format";
 import { blockedBetween, daysOffBetween } from "@/lib/holidays";
-import { managedPeople, waitingRequests } from "@/lib/hr";
+import { hrPeople, waitingRequests } from "@/lib/hr";
 import { canDecide, countDays } from "@/lib/time-off";
 import { documentsFor } from "@/lib/time-off-documents";
 import { SickNoteIcon } from "@/components/sick-notes";
@@ -61,7 +61,7 @@ async function RequestsContent({ show }: { show: Promise<string | undefined> }) 
   const admin = auth.role === "super_admin";
   const today = localDay(new Date(), config.timeZone);
   const year = Number(today.slice(0, 4));
-  const [waiting, people] = await Promise.all([waitingRequests(auth), managedPeople(auth)]);
+  const [waiting, people] = await Promise.all([waitingRequests(auth), hrPeople(auth)]);
   // A super admin also sees (and sets) their own days here.
   const everyone = admin
     ? await db
