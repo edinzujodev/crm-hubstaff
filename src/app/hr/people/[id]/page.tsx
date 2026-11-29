@@ -175,14 +175,6 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
   });
 
   const sickSpells = inYear.filter((t) => t.kind === "sick");
-  // The longest absence (vacation left out: that is planned).
-  const longest = inYear.filter((t) => t.kind !== "vacation").reduce<{ days: number; t: (typeof inYear)[number] | null }>(
-    (best, t) => {
-      const n = countDays(t, daysOff);
-      return n > best.days ? { days: n, t } : best;
-    },
-    { days: 0, t: null },
-  );
   // Sick leave that is over (or under way) and still has no sick note.
   const noNote = sickSpells.filter((t) => t.startDate <= today && !(documents.get(t.id) ?? []).length);
   const waiting = history.filter((t) => t.status === "pending" && t.endDate >= today);
@@ -296,29 +288,21 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
         b={balance}
         taken={taken}
         today={today}
-        absenceNotes={
-          <ul className="space-y-1 border-t border-border pt-2.5">
-            <li className="flex items-center gap-1.5">
-              <i className="pi pi-heart text-[11px]" aria-hidden />
-              {sickSpells.length
-                ? `Off sick ${sickSpells.length} ${sickSpells.length === 1 ? "time" : "times"}`
-                : "Not off sick this year"}
-            </li>
-            {longest.t && (
-              <li className="flex items-center gap-1.5">
-                <i className="pi pi-arrows-h text-[11px]" aria-hidden />
-                Longest: {fmtDays(longest.days)}, {KIND_LABEL[longest.t.kind].toLowerCase()} {fmtRange(longest.t.startDate, longest.t.endDate)}
-              </li>
-            )}
-            {sickSpells.length > 0 && (
-              <li className={`flex items-center gap-1.5 ${noNote.length ? "font-medium text-amber-700 dark:text-amber-400" : ""}`}>
-                <i className={`pi ${noNote.length ? "pi-exclamation-circle" : "pi-paperclip"} text-[11px]`} aria-hidden />
-                {noNote.length
-                  ? `${noNote.length} sick ${noNote.length === 1 ? "note" : "notes"} missing`
-                  : "All sick notes handed in"}
-              </li>
-            )}
-          </ul>
+        sickNote={
+          sickSpells.length ? (
+            <>
+              {sickSpells.length} {sickSpells.length === 1 ? "time" : "times"} ·{" "}
+              {noNote.length ? (
+                <span className="font-medium text-amber-700 dark:text-amber-400">
+                  {noNote.length} {noNote.length === 1 ? "note" : "notes"} missing
+                </span>
+              ) : (
+                "notes all in"
+              )}
+            </>
+          ) : (
+            `Not off sick in ${year}`
+          )
         }
       />
 
