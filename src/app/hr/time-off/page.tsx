@@ -93,8 +93,8 @@ async function TimeOffContent({ params }: { params: Promise<{ m?: string; who?: 
       actions={<TimeOffButton {...form} label="Add time off" icon="pi-plus" />}
       toolbar={
         <>
-          <TodayLink base="/hr/time-off" month={month} current={today.slice(0, 7)} team={teamOnly} />
           <WhoSwitch base="/hr/time-off" month={month} team={teamOnly} hasTeam={myTeams.length > 0} />
+          <TodayLink base="/hr/time-off" month={month} current={today.slice(0, 7)} team={teamOnly} />
           <MonthSwitch base="/hr/time-off" month={month} current={today.slice(0, 7)} team={teamOnly} />
         </>
       }

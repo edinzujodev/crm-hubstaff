@@ -52,8 +52,8 @@ async function CalendarContent({ params }: { params: Promise<{ m?: string; who?:
       }
       toolbar={
         <>
-          <TodayLink base="/hr" month={month} current={today.slice(0, 7)} team={teamOnly} />
           <WhoSwitch base="/hr" month={month} team={teamOnly} hasTeam={myTeams.length > 0} />
+          <TodayLink base="/hr" month={month} current={today.slice(0, 7)} team={teamOnly} />
           <MonthSwitch base="/hr" month={month} current={today.slice(0, 7)} team={teamOnly} />
         </>
       }

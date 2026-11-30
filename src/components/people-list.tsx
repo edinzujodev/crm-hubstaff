@@ -187,10 +187,8 @@ export function PeopleList({
             <span key="t" className={p.teamId === null ? "text-muted" : ""}>
               {teamName.get(p.teamId ?? -1) ?? "No team"}
             </span>,
-            <span key="r" className="flex flex-wrap gap-1">
-              {p.role === "super_admin" && <span className="badge">Super admin</span>}
-              {p.isLeader && <span className="badge">Team lead</span>}
-              {p.role !== "super_admin" && !p.isLeader && <span className="text-muted">Staff</span>}
+            <span key="r" className={p.role !== "super_admin" && !p.isLeader ? "text-muted" : ""}>
+              {[p.role === "super_admin" && "Super admin", p.isLeader && "Team lead"].filter(Boolean).join(", ") || "Staff"}
             </span>,
             ...(admin
               ? [
