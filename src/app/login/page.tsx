@@ -11,6 +11,7 @@ import { authMode, pendingSession } from "@/lib/session";
 
 const ERRORS: Record<string, string> = {
   not_approved: "That Google account isn't on the approved list. Ask a super admin to add your email in HR → People.",
+  blocked: "Your access has been blocked. Ask a super admin if you think this is a mistake.",
   domain: "Use your company Google account. Personal Google accounts can't sign in.",
   unverified: "Google says that email isn't verified.",
   cancelled: "Sign-in was cancelled.",

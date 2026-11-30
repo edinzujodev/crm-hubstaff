@@ -50,6 +50,7 @@ export async function mockSignIn(_prev: unknown, formData: FormData): Promise<{ 
   if (authMode() !== "mock") return { error: "Simulated sign-in is turned off." };
   const user = await findApprovedUser(String(formData.get("email") ?? ""));
   if (!user) return { error: "That account isn't on the approved list. Ask a super admin to add your email in HR → People." };
+  if (user.blockedAt) return { error: "That account is blocked." };
   // No authenticator code with the stand-in sign-in: two-step verification only applies to Google (twoFactorRequired).
   await createSession(user.id);
   redirect("/");
@@ -60,7 +61,7 @@ export async function switchUser(formData: FormData) {
   if (authMode() !== "mock") return;
   const id = z.coerce.number().int().positive().parse(formData.get("userId"));
   const user = await db.query.users.findFirst({ where: eq(schema.users.id, id) });
-  if (!user) return;
+  if (!user || user.blockedAt) return;
   // createSession sets the cookie, and setting a cookie in a Server Action re-renders the page already.
   await createSession(user.id);
 }
@@ -245,6 +246,27 @@ export async function resetTwoFactor(userId: number): Promise<Result> {
       .set({ totpSecret: null, totpEnabledAt: null, totpLastStep: null })
       .where(eq(schema.users.id, userId));
     await db.delete(schema.authSessions).where(eq(schema.authSessions.userId, userId));
+    return undefined;
+  });
+}
+
+/** Signs a person out on every device. They can sign in again straight away. */
+export async function signOutUser(userId: number): Promise<Result> {
+  return run(async () => {
+    const auth = await requireRole("super_admin");
+    if (userId === auth.user.id) throw new Error("Use Sign out in your own menu.");
+    await db.delete(schema.authSessions).where(eq(schema.authSessions.userId, userId));
+    return undefined;
+  });
+}
+
+/** Blocks a person (signed out everywhere, and no signing in) or lets them back in. Their data stays as it is. */
+export async function setUserBlocked(userId: number, blocked: boolean): Promise<Result> {
+  return run(async () => {
+    const auth = await requireRole("super_admin");
+    if (userId === auth.user.id) throw new Error("You can't block yourself.");
+    await db.update(schema.users).set({ blockedAt: blocked ? new Date() : null }).where(eq(schema.users.id, userId));
+    if (blocked) await db.delete(schema.authSessions).where(eq(schema.authSessions.userId, userId));
     return undefined;
   });
 }

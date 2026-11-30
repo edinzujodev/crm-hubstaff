@@ -54,6 +54,7 @@ export async function GET(request: Request) {
 
   const user = await findApprovedUser(claims.email);
   if (!user) return fail(request, "not_approved");
+  if (user.blockedAt) return fail(request, "blocked");
 
   // With two-step verification set up, Google alone isn't enough: the authenticator code comes next.
   if (user.totpEnabledAt) {

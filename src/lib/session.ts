@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { db, schema } from "@/db";
 import { IDLE_MINUTES, SESSION_COOKIE, SESSION_DAYS } from "@/lib/session-cookie";
@@ -46,6 +46,8 @@ export async function sessionByToken(token: string) {
     .where(
       and(
         eq(schema.authSessions.id, hash(token)),
+        // A blocked person's sessions are deleted when they are blocked; this keeps any that slipped through useless.
+        isNull(schema.users.blockedAt),
         gt(schema.authSessions.expiresAt, sql`now()`),
         // The clock is the database's: reading Date.now() here would break prerendering of the pages that call this.
         gt(schema.authSessions.createdAt, sql`now() - ${`${SESSION_DAYS} days`}::interval`),

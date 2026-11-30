@@ -53,6 +53,8 @@ export const users = pgTable("users", {
   annualLeaveDays: numeric("annual_leave_days", { precision: 4, scale: 1, mode: "number" }).notNull().default(20),
   // Set when the person has a profile photo (in user_photos): changes with every new photo, so its URL changes too.
   photoVersion: integer("photo_version"),
+  // Set when a super admin blocks the person: they are signed out everywhere and can't sign in until unblocked.
+  blockedAt: timestamp("blocked_at", { withTimezone: true }),
 });
 
 // A person's profile photo: a small square JPEG, base64. Kept out of users so loading people never loads photos.
