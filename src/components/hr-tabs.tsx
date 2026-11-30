@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { TableSkeleton } from "@/components/page-skeleton";
 import type { Auth } from "@/lib/auth";
 
-export type HrTab = "calendar" | "time-off" | "requests" | "balances" | "people" | "teams" | "holidays" | "activity";
+export type HrTab = "calendar" | "time-off" | "requests" | "balances" | "people" | "teams" | "holidays" | "task-settings" | "activity";
 
 const TITLES: Record<HrTab, string> = {
   calendar: "Calendar",
@@ -12,6 +12,7 @@ const TITLES: Record<HrTab, string> = {
   people: "People",
   teams: "Teams",
   holidays: "Holidays",
+  "task-settings": "Task settings",
   activity: "Activity",
 };
 

@@ -79,7 +79,7 @@ async function NavLinks() {
     ["/clients", "Clients", "pi-briefcase", role === "super_admin" || role === "leader"],
     ["/reports", "Reports", "pi-chart-bar", role === "super_admin" || role === "leader"],
     ["/hr", "HR", "pi-users", canUseHr(auth)],
-    ["/config", "Config", "pi-cog", role === "super_admin" || role === "leader"],
+    ["/activity", "Activity", "pi-history", role === "super_admin"],
   ];
   return (
     <nav aria-label="Main" className="flex flex-wrap gap-1.5 md:flex-col">

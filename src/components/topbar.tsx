@@ -15,7 +15,7 @@ const SECTIONS: Record<string, string> = {
   reports: "Reports",
   hr: "HR",
   templates: "Templates",
-  config: "Config",
+  activity: "Activity",
   profile: "Profile",
   notifications: "Notifications",
 };
@@ -33,7 +33,7 @@ const HR_PAGES: Record<string, string> = {
   people: "People",
   teams: "Teams",
   holidays: "Holidays",
-  activity: "Activity",
+  "task-settings": "Task settings",
 };
 /** Named pages one level under a section (not detail pages with an id). */
 const SUBPAGES: Record<string, string> = {

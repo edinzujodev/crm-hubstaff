@@ -6,7 +6,7 @@ import { waitingRequests } from "@/lib/hr";
 
 /**
  * HR is for super admins and team leaders. Planning: the calendar and who is away. Manage: requests and vacation
- * balances. Organisation: people and teams. Settings: holidays.
+ * balances. Organisation: people and teams. Settings: holidays, and task templates and urgency levels.
  */
 async function HrNav() {
   await connection();
@@ -38,10 +38,11 @@ async function HrNav() {
     },
     {
       title: "Settings",
-      items: [{ href: "/hr/holidays", label: "Holidays", icon: "pi-star" }],
+      items: [
+        { href: "/hr/holidays", label: "Holidays", icon: "pi-star" },
+        { href: "/hr/task-settings", label: "Task settings", icon: "pi-cog" },
+      ],
     },
-    // Who did what and when (/hr/activity, super admins only): the page works and records keep coming in, but the
-     ...(auth.role === "super_admin" ? [{ title: "Audit", items: [{ href: "/hr/activity", label: "Activity", icon: "pi-history" }] }] : []),
   ];
   return <HrNavLinks groups={groups} />;
 }

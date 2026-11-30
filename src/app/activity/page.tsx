@@ -172,7 +172,7 @@ async function ActivityContent({ params }: { params: Promise<Record<string, stri
     const q = new URLSearchParams();
     for (const k of ["who", "area", "range", "q"] as const) if (p[k] && typeof p[k] === "string") q.set(k, p[k] as string);
     q.set("before", String(shown.at(-1)!.id));
-    return `/hr/activity?${q}`;
+    return `/activity?${q}`;
   };
   const filtered = !!(filter.who || filter.area || filter.q);
 
@@ -184,7 +184,7 @@ async function ActivityContent({ params }: { params: Promise<Record<string, stri
           {filtered && (
             <>
               {" "}
-              <Link href="/hr/activity" className="font-medium text-foreground hover:underline">
+              <Link href="/activity" className="font-medium text-foreground hover:underline">
                 Clear filters
               </Link>
             </>
@@ -240,7 +240,7 @@ async function ActivityContent({ params }: { params: Promise<Record<string, stri
 }
 
 /** Who did what and when across the app (sign-ins, people, teams, tasks, clients, settings). Super admins only. */
-export default function ActivityPage({ searchParams }: PageProps<"/hr/activity">) {
+export default function ActivityPage({ searchParams }: PageProps<"/activity">) {
   return (
     <div className="space-y-6">
       <h1 className="sr-only">Activity</h1>

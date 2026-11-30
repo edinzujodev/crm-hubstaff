@@ -25,7 +25,7 @@ export function ActivityFilters({
     if (f.area) params.set("area", f.area);
     if (f.range && f.range !== "30") params.set("range", f.range);
     if (f.q.trim()) params.set("q", f.q.trim());
-    router.push(`/hr/activity${params.size ? `?${params}` : ""}`, { scroll: false });
+    router.push(`/activity${params.size ? `?${params}` : ""}`, { scroll: false });
   };
 
   return (

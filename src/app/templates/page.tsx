@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-// Templates now live on the Config page.
+// Templates now live on HR → Task settings.
 export default function TemplatesPage() {
-  redirect("/config");
+  redirect("/hr/task-settings");
 }
