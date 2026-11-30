@@ -4,7 +4,17 @@ import { shiftMonth } from "@/lib/days";
 
 const href = (base: string, month: string, team: boolean) => `${base}?m=${month}${team ? "&who=team" : ""}`;
 
-/** ‹ November 2026 › with a "Today" link when another month is shown. Clicking the month opens a picker to jump to any. */
+/** "Today": back to the current month, shown only when another month is shown. It sits first in the toolbar. */
+export function TodayLink({ base, month, current, team }: { base: string; month: string; current: string; team: boolean }) {
+  if (month === current) return null;
+  return (
+    <Link href={href(base, current, team)} className="rounded-md border border-border px-2.5 py-1 text-xs font-medium hover:bg-foreground/5">
+      Today
+    </Link>
+  );
+}
+
+/** ‹ November 2026 ›. Clicking the month opens a picker to jump to any. */
 export function MonthSwitch({ base, month, current, team }: { base: string; month: string; current: string; team: boolean }) {
   const link = "flex h-8 w-8 items-center justify-center rounded-md hover:bg-foreground/5";
   return (
@@ -16,11 +26,6 @@ export function MonthSwitch({ base, month, current, team }: { base: string; mont
       <Link href={href(base, shiftMonth(month, 1), team)} className={link} aria-label="Next month">
         <i className="pi pi-chevron-right text-xs" aria-hidden />
       </Link>
-      {month !== current && (
-        <Link href={href(base, current, team)} className="ml-1 rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-foreground/5">
-          Today
-        </Link>
-      )}
     </span>
   );
 }

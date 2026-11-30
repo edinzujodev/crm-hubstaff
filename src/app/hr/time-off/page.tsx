@@ -2,7 +2,7 @@ import { and, asc, gte, inArray, lte } from "drizzle-orm";
 import { connection } from "next/server";
 import { db, schema } from "@/db";
 import { HrSuspense, HrTabs } from "@/components/hr-tabs";
-import { MonthSwitch, WhoSwitch } from "@/components/hr-switches";
+import { MonthSwitch, TodayLink, WhoSwitch } from "@/components/hr-switches";
 import { TimeOffButton } from "@/components/time-off";
 import { TimeOffFormProvider } from "@/components/time-off-entry";
 import { VacationGrid, type GridEntry } from "@/components/vacation-grid";
@@ -93,6 +93,7 @@ async function TimeOffContent({ params }: { params: Promise<{ m?: string; who?: 
       actions={<TimeOffButton {...form} label="Add time off" icon="pi-plus" />}
       toolbar={
         <>
+          <TodayLink base="/hr/time-off" month={month} current={today.slice(0, 7)} team={teamOnly} />
           <WhoSwitch base="/hr/time-off" month={month} team={teamOnly} hasTeam={myTeams.length > 0} />
           <MonthSwitch base="/hr/time-off" month={month} current={today.slice(0, 7)} team={teamOnly} />
         </>
