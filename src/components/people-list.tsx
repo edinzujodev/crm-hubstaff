@@ -3,7 +3,8 @@
 import { Button, InputText, Select } from "@/components/ui";
 import Link from "next/link";
 import { useState } from "react";
-import { resetTwoFactor } from "@/app/actions";
+import { resetTwoFactor, setUserBlocked, signOutUser } from "@/app/actions";
+import { RowMenu } from "@/components/row-menu";
 import { notify } from "@/lib/toast";
 import { DataGrid } from "@/components/data-grid";
 import { Avatar } from "@/components/avatar";
@@ -28,7 +29,79 @@ export type Person = {
   canSetDays: boolean;
   /** Two-step verification (authenticator app) is set up. */
   twoFactor: boolean;
+  /** Blocked by a super admin: signed out and can't sign in. */
+  blocked: boolean;
+  /** The viewer themselves (they can't sign out or block themselves from here). */
+  isMe: boolean;
 };
+
+/** A super admin's ⋯ next to the pencil: sign the person out everywhere, or block / unblock their access. */
+function AccessMenu({ person }: { person: Person }) {
+  const [ask, confirmModal] = useConfirm();
+  const [pending, setPending] = useState(false);
+  async function act(fn: () => ReturnType<typeof signOutUser>, done: string) {
+    setPending(true);
+    const r = await fn();
+    setPending(false);
+    notify(r.ok ? { message: done } : { message: "Couldn't do that", detail: r.error, tone: "error" });
+  }
+  if (person.isMe) return null;
+  return (
+    <span className={pending ? "opacity-60" : ""}>
+      <RowMenu
+        label={`Access for ${person.name}`}
+        items={[
+          ...(person.blocked
+            ? []
+            : [
+                {
+                  label: "Sign out everywhere",
+                  icon: "pi pi-sign-out",
+                  onSelect: async () => {
+                    const sure = await ask({
+                      title: `Sign ${person.name} out?`,
+                      message: "They are signed out on every device. They can sign in again straight away.",
+                      confirmLabel: "Sign out",
+                      tone: "primary",
+                    });
+                    if (sure) await act(() => signOutUser(person.id), `${person.name} is signed out`);
+                  },
+                },
+              ]),
+          person.blocked
+            ? {
+                label: "Unblock",
+                icon: "pi pi-lock-open",
+                onSelect: async () => {
+                  const sure = await ask({
+                    title: `Unblock ${person.name}?`,
+                    message: "They can sign in again.",
+                    confirmLabel: "Unblock",
+                    tone: "primary",
+                  });
+                  if (sure) await act(() => setUserBlocked(person.id, false), `${person.name} can sign in again`);
+                },
+              }
+            : {
+                label: "Block access",
+                icon: "pi pi-ban",
+                danger: true,
+                onSelect: async () => {
+                  const sure = await ask({
+                    title: `Block ${person.name}?`,
+                    message:
+                      "They are signed out on every device and can't sign in until you unblock them. Their tasks, time off and history stay as they are.",
+                    confirmLabel: "Block",
+                  });
+                  if (sure) await act(() => setUserBlocked(person.id, true), `${person.name} is blocked`);
+                },
+              },
+        ]}
+      />
+      {confirmModal}
+    </span>
+  );
+}
 
 /** Two-step status, with a reset for a lost phone: they set up the app again at their next sign-in. */
 function TwoFactorCell({ person }: { person: Person }) {
@@ -181,6 +254,12 @@ export function PeopleList({
                 >
                   {p.name}
                 </Link>
+                {p.blocked && (
+                  <span className="ml-2 inline-flex items-center gap-1 text-xs font-medium text-red-600 dark:text-red-400">
+                    <i className="pi pi-ban text-[10px]" aria-hidden />
+                    Blocked
+                  </span>
+                )}
                 <p className="truncate text-xs text-muted">{p.email}</p>
               </div>
             </div>,
@@ -205,7 +284,12 @@ export function PeopleList({
                 ]
               : []),
           ],
-          actions: <EditPersonButton person={p} teams={teams} full={admin} />,
+          actions: (
+            <span className="flex items-center">
+              <EditPersonButton person={p} teams={teams} full={admin} />
+              {admin && <AccessMenu person={p} />}
+            </span>
+          ),
         }))}
       />
     </div>

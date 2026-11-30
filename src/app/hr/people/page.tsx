@@ -44,6 +44,8 @@ async function PeopleContent() {
     address: u.address,
     canSetDays: admin || u.id !== auth.user.id,
     twoFactor: !!u.totpEnabledAt,
+    blocked: !!u.blockedAt,
+    isMe: u.id === auth.user.id,
   }));
   const missingIds = people.filter((p) => p.hubstaffUserId === null).length;
 
