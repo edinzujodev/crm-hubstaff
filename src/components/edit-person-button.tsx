@@ -197,7 +197,16 @@ function EditPersonForm({ person, teams, full, onDone }: { person: EditablePerso
   );
 }
 
-/** Pencil in a person's row: opens their details to edit in a popup. */
+/** The edit popup on its own, for a menu that opens it (People's ⋯). */
+export function EditPersonDialog({ person, teams, full, onClose }: { person: EditablePerson; teams: Teams; full: boolean; onClose: () => void }) {
+  return (
+    <Modal title={`Edit ${person.name}`} onClose={onClose}>
+      <EditPersonForm person={person} teams={teams} full={full} onDone={onClose} />
+    </Modal>
+  );
+}
+
+/** Pencil: opens the person's details to edit in a popup. */
 export function EditPersonButton({ person, teams, full }: { person: EditablePerson; teams: Teams; full: boolean }) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
