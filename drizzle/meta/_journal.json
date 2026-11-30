@@ -267,6 +267,13 @@
       "when": 1796033057217,
       "tag": "0037_user_blocked",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796039085407,
+      "tag": "0038_activity_log",
+      "breakpoints": true
     }
   ]
 }

@@ -17,7 +17,7 @@ import {
 } from "@/lib/session";
 import { verifyTotp } from "@/lib/totp";
 import { APPROACHING_KEY, CRITICAL_KEY } from "@/lib/urgency-settings";
-import { canManageTask, requireAuth, requireRole, requireTask } from "@/lib/auth";
+import { canManageTask, getAuth, requireAuth, requireRole, requireTask } from "@/lib/auth";
 import { hubstaff } from "@/lib/hubstaff";
 import { canReviewTask, reviewerFor } from "@/lib/review";
 import { defaultLeadDays, hubstaffSummary, topUpSeries } from "@/lib/recurring";
@@ -28,6 +28,7 @@ import { resolveProject } from "@/lib/projects";
 import { markDeleted, unmarkDeleted } from "@/lib/soft-delete";
 import { ensureHubstaffTask, finishSession, startSession } from "@/lib/sessions";
 import { backfillHubstaff, syncHubstaff, type SyncResult } from "@/lib/sync";
+import { diff, logActivity } from "@/lib/activity";
 
 type Result<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -67,6 +68,8 @@ export async function switchUser(formData: FormData) {
 }
 
 export async function signOut() {
+  const me = await getAuth();
+  if (me) await logActivity({ action: "auth.sign_out", type: "user", id: me.user.id, label: me.user.name });
   await destroySession();
   redirect("/login");
 }
@@ -177,6 +180,7 @@ export async function verifySignInCode(_prev: unknown, formData: FormData): Prom
   if (step === null) {
     const failures = await countFailedCode(session.id);
     if (failures >= MAX_CODE_TRIES) {
+      await logActivity({ action: "auth.too_many_codes", type: "user", id: user.id, label: user.name, actorId: user.id });
       await destroySession();
       redirect("/login?error=too_many_codes");
     }
@@ -185,6 +189,7 @@ export async function verifySignInCode(_prev: unknown, formData: FormData): Prom
   }
   await db.update(schema.users).set({ totpLastStep: step }).where(eq(schema.users.id, user.id));
   await completePendingSession();
+  await logActivity({ action: "auth.sign_in", type: "user", id: user.id, label: user.name, actorId: user.id });
   redirect("/dashboard");
 }
 
@@ -246,6 +251,7 @@ export async function resetTwoFactor(userId: number): Promise<Result> {
       .set({ totpSecret: null, totpEnabledAt: null, totpLastStep: null })
       .where(eq(schema.users.id, userId));
     await db.delete(schema.authSessions).where(eq(schema.authSessions.userId, userId));
+    await logActivity({ action: "user.reset_two_step", type: "user", id: userId });
     return undefined;
   });
 }
@@ -256,6 +262,7 @@ export async function signOutUser(userId: number): Promise<Result> {
     const auth = await requireRole("super_admin");
     if (userId === auth.user.id) throw new Error("Use Sign out in your own menu.");
     await db.delete(schema.authSessions).where(eq(schema.authSessions.userId, userId));
+    await logActivity({ action: "user.sign_out_everywhere", type: "user", id: userId });
     return undefined;
   });
 }
@@ -267,6 +274,7 @@ export async function setUserBlocked(userId: number, blocked: boolean): Promise<
     if (userId === auth.user.id) throw new Error("You can't block yourself.");
     await db.update(schema.users).set({ blockedAt: blocked ? new Date() : null }).where(eq(schema.users.id, userId));
     if (blocked) await db.delete(schema.authSessions).where(eq(schema.authSessions.userId, userId));
+    await logActivity({ action: blocked ? "user.block" : "user.unblock", type: "user", id: userId });
     return undefined;
   });
 }
@@ -348,6 +356,7 @@ export async function createTask(_prev: unknown, formData: FormData): Promise<Re
     const assignee = task.assigneeId
       ? await db.query.users.findFirst({ where: eq(schema.users.id, task.assigneeId) })
       : null;
+    await logActivity({ action: "task.create", type: "task", id: task.id, label: task.title });
     try {
       await ensureHubstaffTask(task, assignee ?? null);
       return {};
@@ -375,6 +384,7 @@ export async function deleteTask(taskId: number): Promise<Result<{ hubstaffError
         .where(and(eq(schema.workSessions.taskId, taskId), isNull(schema.workSessions.endedAt)));
       await tx.update(schema.tasks).set({ deletedAt: now }).where(eq(schema.tasks.id, taskId));
     });
+    await logActivity({ action: "task.delete", type: "task", id: taskId, label: task.title });
     return renameInHubstaff(task.hubstaffTaskId, markDeleted);
   });
 }
@@ -383,6 +393,7 @@ export async function restoreTask(taskId: number): Promise<Result<{ hubstaffErro
   return run(async () => {
     const { task } = await requireTask(taskId, "manage");
     await db.update(schema.tasks).set({ deletedAt: null }).where(eq(schema.tasks.id, taskId));
+    await logActivity({ action: "task.restore", type: "task", id: taskId, label: task.title });
     return renameInHubstaff(task.hubstaffTaskId, unmarkDeleted);
   });
 }
@@ -441,6 +452,7 @@ export async function purgeTask(taskId: number) {
       await tx.delete(schema.taskBlocks).where(eq(schema.taskBlocks.taskId, taskId));
       await tx.delete(schema.tasks).where(eq(schema.tasks.id, taskId));
     });
+    await logActivity({ action: "task.purge", type: "task", id: taskId, label: task.title });
     return undefined;
   });
 }

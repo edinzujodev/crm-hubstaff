@@ -589,3 +589,31 @@ export const notifications = pgTable(
 );
 
 export type Notification = typeof notifications.$inferSelect;
+
+// Who did what and when: one row per important change (access, people, teams, tasks, clients…), for super admins
+// on HR → Activity. Rows are only ever added; old ones are removed after two years (lib/activity.ts).
+export const activityLog = pgTable(
+  "activity_log",
+  {
+    id: serial("id").primaryKey(),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+    // Who did it. Null: the app itself (the Hubstaff sync), or someone not signed in (a failed sign-in).
+    actorId: integer("actor_id").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
+    // What, as "area.verb": "task.update", "user.block", "auth.sign_in" (see ACTIONS in lib/activity.ts).
+    action: text("action").notNull(),
+    // What it was done to: "task" 812. The label is its name at that moment, so the row still reads after a rename
+    // or delete.
+    entityType: text("entity_type").notNull(),
+    entityId: integer("entity_id"),
+    entityLabel: text("entity_label"),
+    // The fields that changed, { field: [before, after] }; "changed" for private fields whose values aren't kept.
+    changes: jsonb("changes").$type<Record<string, [unknown, unknown] | "changed">>(),
+  },
+  (t) => [
+    index("activity_log_at_idx").on(t.at),
+    index("activity_log_actor_idx").on(t.actorId, t.at),
+    index("activity_log_entity_idx").on(t.entityType, t.entityId),
+  ],
+);
+
+export type ActivityLogRow = typeof activityLog.$inferSelect;
