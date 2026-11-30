@@ -153,7 +153,6 @@ export function VacationGrid({
             </p>
           </div>
         ))}
-        <p className="ml-auto self-end text-muted">Working days only. Shaded: public holidays (★), never counted.</p>
       </div>
     </div>
   );
