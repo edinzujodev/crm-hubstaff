@@ -1,1 +1,1 @@
-ALTER TABLE "users" ADD COLUMN "blocked_at" timestamp with time zone;
+ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "blocked_at" timestamp with time zone;
