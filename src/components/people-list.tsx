@@ -342,7 +342,7 @@ export function PeopleList({
                       Not set
                     </span>
                   ) : (
-                    <span key="h" className="font-mono tabular-nums">
+                    <span key="h" className="tabular-nums">
                       {p.hubstaffUserId}
                     </span>
                   ),

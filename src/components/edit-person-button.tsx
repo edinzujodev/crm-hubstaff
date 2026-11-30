@@ -118,7 +118,7 @@ function EditPersonForm({ person, teams, full, onDone }: { person: EditablePerso
             </div>
             <div className="col-span-2">
               <dt className="text-xs text-muted">Hubstaff user id</dt>
-              <dd className="font-mono">{person.hubstaffUserId ?? "Not set"}</dd>
+              <dd className="tabular-nums">{person.hubstaffUserId ?? "Not set"}</dd>
             </div>
             <p className="col-span-2 text-xs text-muted">Email, team, role and Hubstaff id are changed by a super admin.</p>
           </dl>
@@ -136,7 +136,7 @@ function EditPersonForm({ person, teams, full, onDone }: { person: EditablePerso
                 inputMode="numeric"
                 defaultValue={person.hubstaffUserId ?? ""}
                 placeholder="Not set"
-                className="w-full font-mono text-foreground"
+                className="w-full tabular-nums text-foreground"
               />
             </label>
           )}
