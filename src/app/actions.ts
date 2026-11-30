@@ -1185,14 +1185,11 @@ export async function updateTask(
         ...(task.startDate ? { startDate: movedStart && movedStart > today ? movedStart : null } : {}),
       })
       .where(eq(schema.tasks.id, taskId));
-    const { teamId: _team, repeatDay: _day, ...shown } = next;
-    await logActivity({
-      action: editSeries ? "task.update_series" : "task.update",
-      type: "task",
-      id: taskId,
-      label: input.title,
-      changes: diff(task, shown),
-    });
+    // The team and the monthly day follow from the assignee and due date, so they aren't listed separately.
+    const changes = diff(task, next);
+    delete changes.teamId;
+    delete changes.repeatDay;
+    await logActivity({ action: editSeries ? "task.update_series" : "task.update", type: "task", id: taskId, label: input.title, changes });
 
     // Editing the recurring task itself: title, client and project reach every copy, past and future (finished
     // ones too); assignee and the repeat settings reach the copies that are not finished. The due date is only

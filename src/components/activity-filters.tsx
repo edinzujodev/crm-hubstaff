@@ -4,14 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { InputText, Select } from "@/components/ui";
 
-export type ActivityFilter = { who: string; area: string; range: string; q: string };
-
-export const RANGES = [
-  { key: "7", label: "Last 7 days" },
-  { key: "30", label: "Last 30 days" },
-  { key: "90", label: "Last 90 days" },
-  { key: "all", label: "Last 2 years" },
-] as const;
+import { RANGES, type ActivityFilter } from "@/lib/activity-text";
 
 /** Person, area, period and a search over the names; every change reloads the list (the filters live in the URL). */
 export function ActivityFilters({

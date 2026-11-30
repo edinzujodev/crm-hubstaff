@@ -58,6 +58,16 @@ export const AREAS = [
 
 export type AreaKey = (typeof AREAS)[number]["key"];
 
+/** The period filter; 30 days when none is picked. "all" is everything kept (two years). */
+export const RANGES = [
+  { key: "7", label: "Last 7 days" },
+  { key: "30", label: "Last 30 days" },
+  { key: "90", label: "Last 90 days" },
+  { key: "all", label: "Last 2 years" },
+] as const;
+
+export type ActivityFilter = { who: string; area: string; range: string; q: string };
+
 /** Where clicking the thing goes, when it still exists. */
 export function hrefFor(type: string, id: number | null, action: string): string | null {
   if (id === null || action.endsWith(".delete") || action === "task.purge") return null;
