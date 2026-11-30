@@ -148,7 +148,8 @@ export function PeopleList({
         headers={[
           "Person",
           "Team",
-          ...(admin ? ["Role", "Hubstaff user id", "Two-step"] : []),
+          "Role",
+          ...(admin ? ["Hubstaff user id", "Two-step"] : []),
         ]}
         empty={
           <>
@@ -173,28 +174,26 @@ export function PeopleList({
             <div key="p" className="flex items-center gap-3">
               <Avatar name={p.name} userId={p.id} />
               <div className="min-w-0">
-                <p className="flex flex-wrap items-center gap-x-2">
-                  <Link
-                    href={`/hr/people/${p.id}`}
-                    className="font-medium hover:underline"
-                    title="Time off, balance and absences"
-                  >
-                    {p.name}
-                  </Link>
-                  {p.isLeader && <span className="badge">Team lead</span>}
-                  {p.role === "super_admin" && (
-                    <span className="badge">Super admin</span>
-                  )}
-                </p>
+                <Link
+                  href={`/hr/people/${p.id}`}
+                  className="font-medium hover:underline"
+                  title="Time off, balance and absences"
+                >
+                  {p.name}
+                </Link>
                 <p className="truncate text-xs text-muted">{p.email}</p>
               </div>
             </div>,
             <span key="t" className={p.teamId === null ? "text-muted" : ""}>
               {teamName.get(p.teamId ?? -1) ?? "No team"}
             </span>,
+            <span key="r" className="flex flex-wrap gap-1">
+              {p.role === "super_admin" && <span className="badge">Super admin</span>}
+              {p.isLeader && <span className="badge">Team lead</span>}
+              {p.role !== "super_admin" && !p.isLeader && <span className="text-muted">Staff</span>}
+            </span>,
             ...(admin
               ? [
-                  <span key="r">{p.role === "super_admin" ? "Super admin" : "Staff"}</span>,
                   p.hubstaffUserId === null ? (
                     <span key="h" className="text-xs font-medium text-amber-700 dark:text-amber-400">
                       Not set
