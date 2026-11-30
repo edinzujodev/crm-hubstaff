@@ -3,7 +3,7 @@ import { HrCalendar, NewEventButton } from "@/components/hr-calendar";
 import { BlockDaysButton } from "@/components/holiday-actions";
 import type { EventTeamOption } from "@/components/event-form";
 import { HrSuspense, HrTabs } from "@/components/hr-tabs";
-import { MonthSwitch, TodayLink, WhoSwitch } from "@/components/hr-switches";
+import { MonthSwitch, WhoSwitch } from "@/components/hr-switches";
 import { HR_ROLES, pageGuard } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { monthBounds, ymd } from "@/lib/days";
@@ -53,7 +53,6 @@ async function CalendarContent({ params }: { params: Promise<{ m?: string; who?:
       toolbar={
         <>
           <WhoSwitch base="/hr" month={month} team={teamOnly} hasTeam={myTeams.length > 0} />
-          <TodayLink base="/hr" month={month} current={today.slice(0, 7)} team={teamOnly} />
           <MonthSwitch base="/hr" month={month} current={today.slice(0, 7)} team={teamOnly} />
         </>
       }

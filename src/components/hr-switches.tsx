@@ -4,7 +4,7 @@ import { shiftMonth } from "@/lib/days";
 
 const href = (base: string, month: string, team: boolean) => `${base}?m=${month}${team ? "&who=team" : ""}`;
 
-/** "Today": back to the current month, shown only when another month is shown. It sits first in the toolbar. */
+/** "Today": back to the current month, shown only when another month is shown. It sits just left of the month arrows. */
 export function TodayLink({ base, month, current, team }: { base: string; month: string; current: string; team: boolean }) {
   if (month === current) return null;
   return (
@@ -14,11 +14,14 @@ export function TodayLink({ base, month, current, team }: { base: string; month:
   );
 }
 
-/** ‹ November 2026 ›. Clicking the month opens a picker to jump to any. */
+/** Today, then ‹ November 2026 ›. Clicking the month opens a picker to jump to any. */
 export function MonthSwitch({ base, month, current, team }: { base: string; month: string; current: string; team: boolean }) {
   const link = "flex h-8 w-8 items-center justify-center rounded-md hover:bg-foreground/5";
   return (
     <span className="flex items-center gap-1 text-sm">
+      <span className="mr-1">
+        <TodayLink base={base} month={month} current={current} team={team} />
+      </span>
       <Link href={href(base, shiftMonth(month, -1), team)} className={link} aria-label="Previous month">
         <i className="pi pi-chevron-left text-xs" aria-hidden />
       </Link>
