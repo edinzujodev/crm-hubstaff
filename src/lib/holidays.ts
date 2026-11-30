@@ -1,12 +1,16 @@
 import { and, asc, gte, lte } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { addDays, ymd } from "@/lib/days";
+import { addDays, weekday, ymd } from "@/lib/days";
+
+/** Whose holiday it is: Bosnia and Herzegovina (ours), or the United States (shown so people know, never a day off). */
+export type HolidayRegion = "ba" | "us";
 
 export type HolidayEntry = {
   date: string;
   name: string;
-  /** A day off for everyone: skipped when counting leave. Religious holidays are only shown (people book them). */
+  /** A day off for everyone: skipped when counting leave. Religious and US holidays are only shown. */
   dayOff: boolean;
+  region: HolidayRegion;
   source: "built-in" | "custom";
   /** The holidays row, for custom ones. */
   id?: number;
@@ -29,25 +33,66 @@ function orthodoxEaster(y: number) {
 }
 
 /**
- * Ramazanski and Kurban Bajram follow the lunar calendar and are announced by the Islamic Community each year, so
- * they can't be calculated reliably. These are the expected dates; a super admin can correct them on the Holidays
- * tab (hide the built-in one, add the right date) and add later years.
+ * Ramazanski (1 Shawwal) and Kurban Bajram (10 Dhu al-Hijjah) follow the lunar calendar. The Umm al-Qura calendar
+ * matches the days announced in BiH for 2024–2026; the Islamic Community still announces each year, so a super admin
+ * can move a date on the Holidays tab (Change date) when it differs.
  */
-const BAJRAM: Record<number, [string, string]> = {
-  2026: ["2026-03-20", "2026-05-27"],
-  2027: ["2027-03-10", "2027-05-17"],
-};
+const hijri = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", { timeZone: "UTC", month: "numeric", day: "numeric" });
+
+const bajramCache = new Map<number, { date: string; name: string }[]>();
+
+/** The first days of Ramazanski and Kurban Bajram in a Gregorian year (worked out once per year). */
+function bajramDays(year: number): { date: string; name: string }[] {
+  const cached = bajramCache.get(year);
+  if (cached) return cached;
+  const out: { date: string; name: string }[] = [];
+  for (let day = ymd(year, 1, 1); day.startsWith(`${year}-`); day = addDays(day, 1)) {
+    const p = Object.fromEntries(hijri.formatToParts(new Date(`${day}T00:00:00Z`)).map((x) => [x.type, x.value]));
+    if (p.month === "10" && p.day === "1") out.push({ date: day, name: "Ramazanski Bajram" });
+    if (p.month === "12" && p.day === "10") out.push({ date: day, name: "Kurban Bajram" });
+  }
+  bajramCache.set(year, out);
+  return out;
+}
+
+/** The nth weekday (0 Sunday … 6 Saturday) of a month; n = -1 for the last one. */
+function nthWeekday(year: number, month: number, dow: number, n: number) {
+  if (n > 0) {
+    const first = ymd(year, month, 1);
+    return addDays(first, ((dow - weekday(first) + 7) % 7) + 7 * (n - 1));
+  }
+  const last = addDays(ymd(year, month + 1, 1), -1);
+  return addDays(last, -((weekday(last) - dow + 7) % 7));
+}
+
+/** US federal holidays (on their actual dates, not the observed weekday). Shown on the calendar, never a day off here. */
+function usHolidays(year: number): Omit<HolidayEntry, "source">[] {
+  const us = (date: string, name: string) => ({ date, name, dayOff: false, region: "us" as const });
+  return [
+    us(ymd(year, 1, 1), "New Year's Day"),
+    us(nthWeekday(year, 1, 1, 3), "Martin Luther King Jr. Day"),
+    us(nthWeekday(year, 2, 1, 3), "Presidents' Day"),
+    us(nthWeekday(year, 5, 1, -1), "Memorial Day"),
+    us(ymd(year, 6, 19), "Juneteenth"),
+    us(ymd(year, 7, 4), "Independence Day"),
+    us(nthWeekday(year, 9, 1, 1), "Labor Day"),
+    us(nthWeekday(year, 10, 1, 2), "Columbus Day"),
+    us(ymd(year, 11, 11), "Veterans Day"),
+    us(nthWeekday(year, 11, 4, 4), "Thanksgiving"),
+    us(ymd(year, 12, 25), "Christmas Day"),
+  ];
+}
 
 /**
- * The built-in list: the public holidays of the Federation of BiH (days off for everyone), and the main religious
- * holidays, shown on the calendar so people can book the ones they celebrate.
+ * The built-in list: the public holidays of the Federation of BiH (days off for everyone), the main religious
+ * holidays, shown on the calendar so people can book the ones they celebrate, and the US federal holidays.
  */
 export function builtInHolidays(year: number): Omit<HolidayEntry, "source">[] {
-  const off = (m: number, d: number, name: string) => ({ date: ymd(year, m, d), name, dayOff: true });
-  const rel = (date: string, name: string) => ({ date, name, dayOff: false });
+  const off = (m: number, d: number, name: string) => ({ date: ymd(year, m, d), name, dayOff: true, region: "ba" as const });
+  const rel = (date: string, name: string) => ({ date, name, dayOff: false, region: "ba" as const });
   const easter = westernEaster(year);
   const orthodox = orthodoxEaster(year);
-  const list = [
+  const list: Omit<HolidayEntry, "source">[] = [
     off(1, 1, "New Year's Day"),
     off(1, 2, "New Year's Day (second day)"),
     off(3, 1, "Independence Day"),
@@ -61,10 +106,13 @@ export function builtInHolidays(year: number): Omit<HolidayEntry, "source">[] {
     rel(ymd(year, 11, 1), "All Saints' Day"),
     rel(ymd(year, 12, 25), "Catholic Christmas"),
   ];
-  const bajram = BAJRAM[year];
-  if (bajram) list.push(rel(bajram[0], "Ramazanski Bajram"), rel(bajram[1], "Kurban Bajram"));
+  for (const b of bajramDays(year)) list.push(rel(b.date, b.name));
+  list.push(...usHolidays(year));
   return list.sort((a, b) => a.date.localeCompare(b.date));
 }
+
+/** How a hidden row matches the built-in holiday it hides (both lists have a New Year's Day and a Christmas). */
+export const holidayKey = (h: { date: string; name: string; region: HolidayRegion }) => `${h.region}|${h.date}|${h.name}`;
 
 /** Every holiday from `from` to `to`: the built-in ones minus those a super admin hid, plus the custom ones. */
 export async function holidaysBetween(from: string, to: string): Promise<HolidayEntry[]> {
@@ -72,15 +120,18 @@ export async function holidaysBetween(from: string, to: string): Promise<Holiday
     .select()
     .from(schema.holidays)
     .where(and(gte(schema.holidays.date, from), lte(schema.holidays.date, to)));
-  const hidden = new Set(rows.filter((r) => r.source === "hidden").map((r) => `${r.date}|${r.name}`));
+  const hidden = new Set(rows.filter((r) => r.source === "hidden").map(holidayKey));
   const out: HolidayEntry[] = [];
   for (let y = Number(from.slice(0, 4)); y <= Number(to.slice(0, 4)); y++) {
     for (const h of builtInHolidays(y)) {
-      if (h.date >= from && h.date <= to && !hidden.has(`${h.date}|${h.name}`)) out.push({ ...h, source: "built-in" });
+      if (h.date >= from && h.date <= to && !hidden.has(holidayKey(h))) out.push({ ...h, source: "built-in" });
     }
   }
   for (const r of rows) {
-    if (r.source === "custom") out.push({ date: r.date, name: r.name, dayOff: r.dayOff, source: "custom", id: r.id });
+    if (r.source === "custom") {
+      // A US holiday is never a day off here.
+      out.push({ date: r.date, name: r.name, dayOff: r.region === "ba" && r.dayOff, region: r.region, source: "custom", id: r.id });
+    }
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }

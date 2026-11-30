@@ -274,6 +274,13 @@
       "when": 1796039085407,
       "tag": "0038_activity_log",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796047955302,
+      "tag": "0039_holiday_region",
+      "breakpoints": true
     }
   ]
 }

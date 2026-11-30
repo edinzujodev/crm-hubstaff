@@ -16,7 +16,7 @@ import {
   notifyTimeOffDecided,
   settleSickNote,
 } from "@/lib/notifications";
-import { blockedBetween, builtInHolidays, daysOffBetween } from "@/lib/holidays";
+import { blockedBetween, builtInHolidays, daysOffBetween, holidayKey, type HolidayRegion } from "@/lib/holidays";
 import { diff, logActivity } from "@/lib/activity";
 import { OverridableError, run, type Result } from "@/lib/result";
 import { balanceFor, blockable, blockedClash, canDecide, canManagePerson, countDays, KIND_LABEL, needsApproval, teamLimitClash } from "@/lib/time-off";
@@ -339,14 +339,22 @@ export async function setAllowance(userId: number, year: number, _prev: unknown,
 
 // ---- Holidays -------------------------------------------------------------------------------------------------
 
-const holidayInput = z.object({
-  date: day("the date"),
-  name: z.string().trim().min(1, "Give the holiday a name").max(120),
-  dayOff: z
-    .string()
-    .optional()
-    .transform((v) => v === "on"),
-});
+const holidayInput = z
+  .object({
+    date: day("the date"),
+    name: z.string().trim().min(1, "Give the holiday a name").max(120),
+    region: z.enum(["ba", "us"]).default("ba"),
+    dayOff: z
+      .string()
+      .optional()
+      .transform((v) => v === "on"),
+  })
+  // A US holiday is only shown, never a day off here.
+  .transform((v) => ({ ...v, dayOff: v.region === "ba" && v.dayOff }));
+
+/** A built-in holiday as it is that year (so a hidden row can't be made up for one that doesn't exist). */
+const isBuiltIn = (h: { date: string; name: string; region: HolidayRegion }) =>
+  isDay(h.date) && builtInHolidays(Number(h.date.slice(0, 4))).some((b) => holidayKey(b) === holidayKey(h));
 
 export async function addHoliday(_prev: unknown, formData: FormData): Promise<Result> {
   return run(async () => {
@@ -357,7 +365,7 @@ export async function addHoliday(_prev: unknown, formData: FormData): Promise<Re
   });
 }
 
-export type HolidayTarget = { kind: "custom"; id: number } | { kind: "built-in"; date: string; name: string };
+export type HolidayTarget = { kind: "custom"; id: number } | { kind: "built-in"; date: string; name: string; region: HolidayRegion };
 
 /**
  * Changes a holiday. A custom one is updated; a built-in one can't be changed in place, so it is hidden for that
@@ -376,11 +384,9 @@ export async function updateHoliday(target: HolidayTarget, _prev: unknown, formD
       if (!row) throw new Error("That holiday no longer exists.");
       return undefined;
     }
-    const known =
-      isDay(target.date) && builtInHolidays(Number(target.date.slice(0, 4))).some((h) => h.date === target.date && h.name === target.name);
-    if (!known) throw new Error("That isn't a built-in holiday.");
+    if (!isBuiltIn(target)) throw new Error("That isn't a built-in holiday.");
     await db.transaction(async (tx) => {
-      await tx.insert(schema.holidays).values({ date: target.date, name: target.name, dayOff: false, source: "hidden" });
+      await tx.insert(schema.holidays).values({ date: target.date, name: target.name, region: target.region, dayOff: false, source: "hidden" });
       await tx.insert(schema.holidays).values({ ...input, source: "custom" });
     });
     return undefined;
@@ -397,12 +403,11 @@ export async function deleteHoliday(id: number): Promise<Result> {
 }
 
 /** Takes a built-in holiday off the calendar for that year. */
-export async function hideBuiltInHoliday(date: string, name: string): Promise<Result> {
+export async function hideBuiltInHoliday(date: string, name: string, region: HolidayRegion): Promise<Result> {
   return run(async () => {
     await requireRole("super_admin");
-    const known = isDay(date) && builtInHolidays(Number(date.slice(0, 4))).some((h) => h.date === date && h.name === name);
-    if (!known) throw new Error("That isn't a built-in holiday.");
-    await db.insert(schema.holidays).values({ date, name, dayOff: false, source: "hidden" });
+    if (!isBuiltIn({ date, name, region })) throw new Error("That isn't a built-in holiday.");
+    await db.insert(schema.holidays).values({ date, name, region, dayOff: false, source: "hidden" });
     return undefined;
   });
 }

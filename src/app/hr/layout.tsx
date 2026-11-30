@@ -41,8 +41,7 @@ async function HrNav() {
       items: [{ href: "/hr/holidays", label: "Holidays", icon: "pi-star" }],
     },
     // Who did what and when (/hr/activity, super admins only): the page works and records keep coming in, but the
-    // link is hidden for now. Bring it back with:
-    // ...(auth.role === "super_admin" ? [{ title: "Audit", items: [{ href: "/hr/activity", label: "Activity", icon: "pi-history" }] }] : []),
+     ...(auth.role === "super_admin" ? [{ title: "Audit", items: [{ href: "/hr/activity", label: "Activity", icon: "pi-history" }] }] : []),
   ];
   return <HrNavLinks groups={groups} />;
 }

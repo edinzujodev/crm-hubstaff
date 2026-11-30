@@ -484,6 +484,8 @@ export const leaveAllowances = pgTable(
 // Holidays on top of the built-in list (src/lib/holidays.ts). "custom" adds one; "hidden" takes a built-in one
 // off for that date.
 export const holidaySource = pgEnum("holiday_source", ["custom", "hidden"]);
+// Whose holiday: Bosnia and Herzegovina, or the United States (only shown on the calendar, never a day off).
+export const holidayRegion = pgEnum("holiday_region", ["ba", "us"]);
 
 export const holidays = pgTable(
   "holidays",
@@ -494,6 +496,7 @@ export const holidays = pgTable(
     // A day off for everyone (skipped when counting leave), or only shown on the calendar.
     dayOff: boolean("day_off").notNull().default(true),
     source: holidaySource("source").notNull().default("custom"),
+    region: holidayRegion("region").notNull().default("ba"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("holidays_date_idx").on(t.date)],

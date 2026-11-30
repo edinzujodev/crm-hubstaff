@@ -42,6 +42,7 @@ const DOT: Record<string, string> = {
   "bg-emerald-500/15": "bg-emerald-500",
   "bg-amber-500/10": "bg-amber-500",
   "bg-amber-500/15": "bg-amber-500",
+  "bg-blue-500/10": "bg-blue-500",
   "bg-red-500/15": "bg-red-500",
   "bg-pink-500/15": "bg-pink-500",
   "bg-indigo-500/15": "bg-indigo-500",
@@ -380,10 +381,10 @@ export async function HrMyLeaveWidget({ auth, raw }: { auth: Auth; raw: unknown 
     const items: CalendarItem[] = [
       ...holidays.map((h) => ({
         key: `h-${h.date}-${h.name}`,
-        type: (h.dayOff ? "holiday" : "religious") as CalendarItem["type"],
+        type: (h.region === "us" ? "us-holiday" : h.dayOff ? "holiday" : "religious") as CalendarItem["type"],
         start: h.date,
         end: h.date,
-        title: h.name,
+        title: h.region === "us" ? `US: ${h.name}` : h.name,
       })),
       ...blockedHere.map((x) => ({ key: `x-${x.id}`, type: "blocked" as const, start: x.startDate, end: x.endDate, title: `Blocked: ${x.reason}` })),
       ...mine.map((t) => ({

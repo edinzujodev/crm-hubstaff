@@ -56,12 +56,12 @@ export async function companyCalendar(auth: Auth, from: string, to: string, team
   for (const h of holidays) {
     items.push({
       key: `h-${h.date}-${h.name}`,
-      type: h.dayOff ? "holiday" : "religious",
+      type: h.region === "us" ? "us-holiday" : h.dayOff ? "holiday" : "religious",
       start: h.date,
       end: h.date,
-      title: h.name,
-      details: [h.dayOff ? "Public holiday: a day off for everyone." : "Religious holiday."],
-      holiday: admin ? { date: h.date, name: h.name, dayOff: h.dayOff, source: h.source, id: h.id } : undefined,
+      title: h.region === "us" ? `US: ${h.name}` : h.name,
+      details: [h.region === "us" ? "US holiday." : h.dayOff ? "Public holiday: a day off for everyone." : "Religious holiday."],
+      holiday: admin ? { date: h.date, name: h.name, dayOff: h.dayOff, region: h.region, source: h.source, id: h.id } : undefined,
     });
   }
 

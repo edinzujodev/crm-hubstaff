@@ -10,7 +10,7 @@ import { ORDER, TYPE_ICON, TYPE_TONE } from "@/lib/calendar-tones";
 
 export type CalendarItem = {
   key: string;
-  type: "holiday" | "religious" | "blocked" | "birthday" | "anniversary" | "event" | "time-off";
+  type: "holiday" | "religious" | "us-holiday" | "blocked" | "birthday" | "anniversary" | "event" | "time-off";
   start: string;
   end: string;
   title: string;
@@ -208,6 +208,7 @@ export function HrCalendar({
               .
             </p>
           )}
+          {open.type === "us-holiday" && <p className="text-xs text-muted">A holiday in the United States. Not a day off here; it is on the calendar so you know.</p>}
           {open.blockId !== undefined && (
             <div className="flex justify-end border-t border-border pt-3">
               <UnblockButton id={open.blockId} what={fmtRange(open.start, open.end)} onDone={close} />
