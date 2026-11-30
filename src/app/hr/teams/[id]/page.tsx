@@ -117,10 +117,10 @@ async function TeamDetail({ params }: { params: Promise<{ id: string }> }) {
           <h2 className="font-semibold">Team settings</h2>
         </header>
         <div className="space-y-2 p-4">
-          <h3 className="text-sm font-medium">Who reviews the team lead&apos;s own tasks</h3>
+          <h3 className="text-sm font-medium">{leader ? `${leader.name}'s team lead` : "The team lead's own team lead"}</h3>
           <p className="text-xs text-muted">
-            The team lead reviews everyone else&apos;s finished tasks. Pick the team lead who reviews{" "}
-            {leader?.name ?? "the team lead"}&apos;s own tasks.
+            A team lead can have a team lead too. They approve {leader?.name ?? "the team lead"}&apos;s time off, review their own
+            tasks, and see this team in HR.
           </p>
           {admin ? (
             <ReportsToSelect

@@ -4,7 +4,7 @@ import { Select } from "@/components/ui";
 import { useState, useTransition } from "react";
 import { setParentTeam } from "@/app/actions";
 
-/** Which team leader reviews this team leader's own tasks. Saved as that leader's team. */
+/** The team lead above this team's lead: approves their time off and reviews their own tasks. Saved as that leader's team. */
 export function ReportsToSelect({
   teamId,
   value,
@@ -19,7 +19,7 @@ export function ReportsToSelect({
   return (
     <div className="space-y-1">
       <Select
-        aria-label="Team lead's tasks are reviewed by"
+        aria-label="Team lead of the team lead"
         className="w-auto text-sm"
         defaultValue={value ?? ""}
         disabled={pending}
@@ -30,7 +30,7 @@ export function ReportsToSelect({
           })
         }
       >
-        <option value="">Nobody (the team lead&apos;s tasks skip review)</option>
+        <option value="">Nobody (a super admin approves their time off)</option>
         {teams
           .filter((t) => t.id !== teamId && t.leaderName)
           .map((t) => (

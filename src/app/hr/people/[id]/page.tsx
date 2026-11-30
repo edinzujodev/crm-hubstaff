@@ -132,13 +132,15 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
   ]);
   const team = allTeams.find((t) => t.id === person.teamId) ?? null;
   const decidedBy = (t: (typeof history)[number]) => (t.status === "cancelled" ? t.cancelledById : t.decidedById);
-  const nameIds = [...new Set([team?.leaderId ?? null, ...history.map(decidedBy)].filter((v): v is number => v !== null))];
+  // A team lead's own team lead: the leader of the team their team reports to.
+  const above = team?.leaderId === id ? (allTeams.find((t) => t.id === team.parentTeamId)?.leaderId ?? null) : (team?.leaderId ?? null);
+  const nameIds = [...new Set([above, ...history.map(decidedBy)].filter((v): v is number => v !== null))];
   const names = new Map(
     nameIds.length
       ? (await db.select({ id: schema.users.id, name: schema.users.name }).from(schema.users).where(inArray(schema.users.id, nameIds))).map((u) => [u.id, u.name])
       : [],
   );
-  const lead = team?.leaderId && team.leaderId !== id ? (names.get(team.leaderId) ?? null) : null;
+  const lead = above !== null && above !== id ? (names.get(above) ?? null) : null;
 
   // Only time off that counts: approved (sick leave is stored as approved the moment it is recorded).
   const approved = history.filter((t) => t.status === "approved");

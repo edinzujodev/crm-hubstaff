@@ -64,10 +64,11 @@ async function TeamsContent() {
       <DataGrid
         flush
         empty={admin ? "No teams yet. Use “New team” to add the first one." : "You don't lead a team yet."}
-        headers={["Team", "Team lead", "Members", "Off at once"]}
+        headers={["Team", "Team lead", "Lead's team lead", "Members", "Off at once"]}
         rows={teams.map((t) => {
           const members = allUsers.filter((u) => u.teamId === t.id);
           const leader = allUsers.find((u) => u.id === t.leaderId);
+          const above = allUsers.find((u) => u.id === allTeams.find((p) => p.id === t.parentTeamId)?.leaderId);
           return {
             key: t.id,
             cells: [
@@ -82,6 +83,13 @@ async function TeamsContent() {
               ) : (
                 <span key="l" className="text-muted">
                   None yet
+                </span>
+              ),
+              above ? (
+                <PersonLink key="a" id={above.id} name={above.name} />
+              ) : (
+                <span key="a" className="text-muted" title="A super admin approves the team lead's time off">
+                  Nobody
                 </span>
               ),
               members.length ? (
