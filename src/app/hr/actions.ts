@@ -17,6 +17,7 @@ import {
   settleSickNote,
 } from "@/lib/notifications";
 import { blockedBetween, builtInHolidays, daysOffBetween } from "@/lib/holidays";
+import { diff, logActivity } from "@/lib/activity";
 import { OverridableError, run, type Result } from "@/lib/result";
 import { balanceFor, blockable, blockedClash, canDecide, canManagePerson, countDays, KIND_LABEL, needsApproval, teamLimitClash } from "@/lib/time-off";
 
@@ -300,12 +301,25 @@ const allowanceInput = z.object({
 export async function setAllowance(userId: number, year: number, _prev: unknown, formData: FormData): Promise<Result> {
   return run(async () => {
     const auth = await requireRole("super_admin", "leader");
-    const person = await db.query.users.findFirst({ where: eq(schema.users.id, userId), columns: { id: true, teamId: true } });
+    const person = await db.query.users.findFirst({
+      where: eq(schema.users.id, userId),
+      columns: { id: true, teamId: true, name: true, annualLeaveDays: true },
+    });
     if (!person || !canDecide(auth, person)) throw new Error("You can only change the vacation days of people in the teams you lead.");
     if (!Number.isInteger(year) || year < 2000 || year > 2100) throw new Error("Pick a year.");
     const input = allowanceInput.parse(Object.fromEntries(formData));
     if (input.annual !== null) await db.update(schema.users).set({ annualLeaveDays: input.annual }).where(eq(schema.users.id, userId));
     const values = { days: input.days, carriedOver: input.carriedOver, carryOverUntil: input.carryOverUntil };
+    const stored = await db.query.leaveAllowances.findFirst({
+      where: and(eq(schema.leaveAllowances.userId, userId), eq(schema.leaveAllowances.year, year)),
+    });
+    const changes = {
+      ...(input.annual !== null ? diff({ annualLeaveDays: person.annualLeaveDays }, { annualLeaveDays: input.annual }) : {}),
+      ...diff({ days: stored?.days ?? null, carriedOver: stored?.carriedOver ?? null, carryOverUntil: stored?.carryOverUntil ?? null }, values),
+    };
+    if (Object.keys(changes).length) {
+      await logActivity({ action: "allowance.update", type: "user", id: userId, label: `${person.name}, ${year}`, changes });
+    }
     if (Object.values(values).every((v) => v === null)) {
       await db
         .delete(schema.leaveAllowances)

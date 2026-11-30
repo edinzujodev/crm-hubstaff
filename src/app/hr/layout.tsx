@@ -40,6 +40,8 @@ async function HrNav() {
       title: "Settings",
       items: [{ href: "/hr/holidays", label: "Holidays", icon: "pi-star" }],
     },
+    // Who did what and when, across the whole app: super admins only.
+    ...(auth.role === "super_admin" ? [{ title: "Audit", items: [{ href: "/hr/activity", label: "Activity", icon: "pi-history" }] }] : []),
   ];
   return <HrNavLinks groups={groups} />;
 }

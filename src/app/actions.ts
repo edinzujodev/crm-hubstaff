@@ -28,7 +28,7 @@ import { resolveProject } from "@/lib/projects";
 import { markDeleted, unmarkDeleted } from "@/lib/soft-delete";
 import { ensureHubstaffTask, finishSession, startSession } from "@/lib/sessions";
 import { backfillHubstaff, syncHubstaff, type SyncResult } from "@/lib/sync";
-import { diff, logActivity } from "@/lib/activity";
+import { diff, labelOf, logActivity } from "@/lib/activity";
 
 type Result<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -489,6 +489,7 @@ export async function createClient(_prev: unknown, formData: FormData): Promise<
     await requireRole("super_admin", "leader");
     const input = newClient.parse(Object.fromEntries(formData));
     const [client] = await db.insert(schema.clients).values(input).returning({ id: schema.clients.id });
+    await logActivity({ action: "client.create", type: "client", id: client.id, label: input.name });
     return client;
   });
 }
@@ -507,6 +508,7 @@ export async function createProject(clientId: number, _prev: unknown, formData: 
     });
     if (clash) throw new Error("This client already has a project with that name.");
     const [project] = await db.insert(schema.projects).values({ clientId, ...input }).returning({ id: schema.projects.id });
+    await logActivity({ action: "project.create", type: "project", id: project.id, label: `${input.name} (${client.name})` });
     return project;
   });
 }
@@ -525,6 +527,7 @@ export async function updateProject(projectId: number, _prev: unknown, formData:
     });
     if (clash) throw new Error("This client already has a project with that name.");
     await db.update(schema.projects).set(input).where(eq(schema.projects.id, projectId));
+    await logActivity({ action: "project.update", type: "project", id: projectId, label: input.name, changes: diff(project, input) });
     return undefined;
   });
 }
@@ -539,7 +542,9 @@ export async function deleteProject(projectId: number): Promise<Result> {
         `${n} ${n === 1 ? "task is" : "tasks are"} in this project (deleted ones count). Move them to another project first by editing each task.`,
       );
     }
+    const label = await labelOf("project", projectId);
     await db.delete(schema.projects).where(eq(schema.projects.id, projectId));
+    await logActivity({ action: "project.delete", type: "project", id: projectId, label });
     return undefined;
   });
 }
@@ -552,18 +557,20 @@ export async function updateClient(clientId: number, _prev: unknown, formData: F
       const [{ n }] = await db.select({ n: count() }).from(schema.clientCompanies).where(eq(schema.clientCompanies.clientId, clientId));
       if (n > 0) throw new Error("This client still lists companies. Remove them before making it a single company.");
     }
-    await db
-      .update(schema.clients)
-      .set({
-        name: input.name,
-        kind: input.kind,
-        contactName: input.contactName ?? null,
-        email: input.email ?? null,
-        phone: input.phone ?? null,
-        notes: input.notes ?? null,
-        hubstaffProjectId: input.hubstaffProjectId ?? null,
-      })
-      .where(eq(schema.clients.id, clientId));
+    const before = await db.query.clients.findFirst({ where: eq(schema.clients.id, clientId) });
+    const next = {
+      name: input.name,
+      kind: input.kind,
+      contactName: input.contactName ?? null,
+      email: input.email ?? null,
+      phone: input.phone ?? null,
+      notes: input.notes ?? null,
+      hubstaffProjectId: input.hubstaffProjectId ?? null,
+    };
+    await db.update(schema.clients).set(next).where(eq(schema.clients.id, clientId));
+    if (before) {
+      await logActivity({ action: "client.update", type: "client", id: clientId, label: input.name, changes: diff(before, next, ["notes"]) });
+    }
     return undefined;
   });
 }
@@ -585,6 +592,7 @@ export async function deleteClient(clientId: number): Promise<Result> {
         `This client has ${rows.length} deleted ${rows.length === 1 ? "task" : "tasks"}, which are kept so their tracked hours stay in reports. The client can't be removed while they exist.`,
       );
     }
+    const label = await labelOf("client", clientId);
     await db.transaction(async (tx) => {
       // A lead that became this client goes back to the pipeline.
       await tx
@@ -595,6 +603,7 @@ export async function deleteClient(clientId: number): Promise<Result> {
       await tx.delete(schema.clientCompanies).where(eq(schema.clientCompanies.clientId, clientId));
       await tx.delete(schema.clients).where(eq(schema.clients.id, clientId));
     });
+    await logActivity({ action: "client.delete", type: "client", id: clientId, label });
     return undefined;
   });
 }
@@ -613,7 +622,8 @@ export async function createCompany(clientId: number, _prev: unknown, formData: 
       where: and(eq(schema.clientCompanies.clientId, clientId), sql`lower(${schema.clientCompanies.name}) = lower(${input.name})`),
     });
     if (clash) throw new Error("This group already has a company with that name.");
-    await db.insert(schema.clientCompanies).values({ clientId, ...input });
+    const [company] = await db.insert(schema.clientCompanies).values({ clientId, ...input }).returning({ id: schema.clientCompanies.id });
+    await logActivity({ action: "company.create", type: "company", id: company.id, label: `${input.name} (${client.name})` });
     return undefined;
   });
 }
@@ -636,6 +646,13 @@ export async function updateCompany(companyId: number, _prev: unknown, formData:
       .update(schema.clientCompanies)
       .set({ name: input.name, notes: input.notes ?? null })
       .where(eq(schema.clientCompanies.id, companyId));
+    await logActivity({
+      action: "company.update",
+      type: "company",
+      id: companyId,
+      label: input.name,
+      changes: diff(company, { name: input.name, notes: input.notes ?? null }, ["notes"]),
+    });
     return undefined;
   });
 }
@@ -643,7 +660,9 @@ export async function updateCompany(companyId: number, _prev: unknown, formData:
 export async function deleteCompany(companyId: number): Promise<Result> {
   return run(async () => {
     await requireRole("super_admin", "leader");
+    const label = await labelOf("company", companyId);
     await db.delete(schema.clientCompanies).where(eq(schema.clientCompanies.id, companyId));
+    await logActivity({ action: "company.delete", type: "company", id: companyId, label });
     return undefined;
   });
 }
@@ -684,6 +703,7 @@ export async function createLead(_prev: unknown, formData: FormData): Promise<Re
     await requireRole("super_admin");
     const input = newLead.parse(Object.fromEntries(formData));
     const [lead] = await db.insert(schema.leads).values(input).returning({ id: schema.leads.id });
+    await logActivity({ action: "lead.create", type: "lead", id: lead.id, label: input.name });
     return lead;
   });
 }
@@ -695,21 +715,20 @@ export async function updateLead(leadId: number, _prev: unknown, formData: FormD
     const lead = await db.query.leads.findFirst({ where: eq(schema.leads.id, leadId) });
     if (!lead) throw new Error("Lead not found");
     const input = editLead.parse(Object.fromEntries(formData));
-    await db
-      .update(schema.leads)
-      .set({
-        name: input.name,
-        contactName: input.contactName ?? null,
-        email: input.email ?? null,
-        phone: input.phone ?? null,
-        source: input.source ?? null,
-        notes: input.notes ?? null,
-        ownerId: input.ownerId ?? null,
-        expectedMonthlyValue: input.expectedMonthlyValue ?? null,
-        // A converted lead stays "won".
-        ...(lead.clientId ? {} : { status: input.status, lostReason: input.status === "lost" ? (input.lostReason ?? null) : null }),
-      })
-      .where(eq(schema.leads.id, leadId));
+    const next = {
+      name: input.name,
+      contactName: input.contactName ?? null,
+      email: input.email ?? null,
+      phone: input.phone ?? null,
+      source: input.source ?? null,
+      notes: input.notes ?? null,
+      ownerId: input.ownerId ?? null,
+      expectedMonthlyValue: input.expectedMonthlyValue ?? null,
+      // A converted lead stays "won".
+      ...(lead.clientId ? {} : { status: input.status, lostReason: input.status === "lost" ? (input.lostReason ?? null) : null }),
+    };
+    await db.update(schema.leads).set(next).where(eq(schema.leads.id, leadId));
+    await logActivity({ action: "lead.update", type: "lead", id: leadId, label: input.name, changes: diff(lead, next, ["notes"]) });
     return undefined;
   });
 }
@@ -724,6 +743,7 @@ export async function setLeadStatus(leadId: number, status: "new" | "contacted" 
       .update(schema.leads)
       .set({ status, ...(status === "lost" ? {} : { lostReason: null }) })
       .where(eq(schema.leads.id, leadId));
+    await logActivity({ action: "lead.update", type: "lead", id: leadId, label: lead.name, changes: diff(lead, { status }) });
     return undefined;
   });
 }
@@ -750,6 +770,7 @@ export async function convertLead(leadId: number): Promise<Result<{ clientId: nu
         .update(schema.leads)
         .set({ status: "won", clientId: client.id, convertedAt: new Date(), lostReason: null })
         .where(eq(schema.leads.id, leadId));
+      await logActivity({ action: "lead.convert", type: "lead", id: leadId, label: lead.name });
       return { clientId: client.id };
     });
   });
@@ -762,6 +783,7 @@ export async function deleteLead(leadId: number) {
     const lead = await db.query.leads.findFirst({ where: eq(schema.leads.id, leadId) });
     if (lead?.clientId) throw new Error("This lead became a client, so it is kept as history.");
     await db.delete(schema.leads).where(eq(schema.leads.id, leadId));
+    if (lead) await logActivity({ action: "lead.delete", type: "lead", id: leadId, label: lead.name });
     return undefined;
   });
 }
@@ -972,6 +994,13 @@ export async function assignTask(taskId: number, userId: number | null): Promise
         .set({ assigneeId: person?.id ?? null, teamId: person ? (person.teamId ?? task.teamId) : task.teamId })
         .where(eq(schema.tasks.id, taskId));
     });
+    await logActivity({
+      action: "task.update",
+      type: "task",
+      id: taskId,
+      label: task.title,
+      changes: diff(task, { assigneeId: person?.id ?? null }),
+    });
     let hubstaffError: string | undefined;
     if (task.hubstaffTaskId && person?.hubstaffUserId) {
       try {
@@ -1136,23 +1165,34 @@ export async function updateTask(
     // A copy that is still waiting for its start date follows its due date when that changes.
     const today = localDay(new Date(), config.timeZone);
     const movedStart = task.startDate && input.dueDate && input.repeat && repeatShow ? showFrom(input.dueDate, repeatShow, repeatLeadDays, input.repeat) : null;
+    const next = {
+      title: input.title,
+      clientId: input.clientId,
+      projectId: project.id,
+      assigneeId: input.assigneeId ?? null,
+      dueDate: input.dueDate ?? null,
+      repeat: input.repeat ?? null,
+      repeatDay,
+      repeatLeadDays,
+      repeatShow,
+      teamId,
+    };
     await db
       .update(schema.tasks)
       .set({
-        title: input.title,
-        clientId: input.clientId,
-        projectId: project.id,
-        assigneeId: input.assigneeId ?? null,
-        dueDate: input.dueDate ?? null,
-        repeat: input.repeat ?? null,
-        repeatDay,
-        repeatLeadDays,
-        repeatShow,
-        teamId,
+        ...next,
         ...(input.repeat && !task.seriesId ? { seriesId: task.id } : {}),
         ...(task.startDate ? { startDate: movedStart && movedStart > today ? movedStart : null } : {}),
       })
       .where(eq(schema.tasks.id, taskId));
+    const { teamId: _team, repeatDay: _day, ...shown } = next;
+    await logActivity({
+      action: editSeries ? "task.update_series" : "task.update",
+      type: "task",
+      id: taskId,
+      label: input.title,
+      changes: diff(task, shown),
+    });
 
     // Editing the recurring task itself: title, client and project reach every copy, past and future (finished
     // ones too); assignee and the repeat settings reach the copies that are not finished. The due date is only
@@ -1222,6 +1262,7 @@ export async function stopRepeating(taskId: number) {
         await tx.update(schema.tasks).set({ repeat: null, repeatDay: null }).where(eq(schema.tasks.id, task.repeatedFromId!));
       }
     });
+    await logActivity({ action: "task.stop_repeating", type: "task", id: taskId, label: task.title });
     return undefined;
   });
 }
@@ -1251,6 +1292,12 @@ export async function deleteSeries(seriesId: number): Promise<Result<{ deleted: 
         .set({ deletedAt: now, repeat: null, repeatDay: null })
         .where(inArray(schema.tasks.id, ids));
     });
+    await logActivity({
+      action: "task.delete_series",
+      type: "task",
+      id: seriesId,
+      label: `${copies[0].title} (${ids.length} ${ids.length === 1 ? "copy" : "copies"})`,
+    });
     let hubstaffError: string | undefined;
     for (const t of copies) {
       const r = await renameInHubstaff(t.hubstaffTaskId, markDeleted);
@@ -1279,9 +1326,11 @@ export async function addMember(_prev: unknown, formData: FormData): Promise<Res
     // The very first person added becomes super admin; after that only a super admin adds people.
     const first = (await db.select({ id: schema.users.id }).from(schema.users).limit(1)).length === 0;
     if (!first) await requireRole("super_admin");
-    await db
+    const [added] = await db
       .insert(schema.users)
-      .values({ ...member.parse(Object.fromEntries(formData)), ...(first ? { role: "super_admin" as const } : {}) });
+      .values({ ...member.parse(Object.fromEntries(formData)), ...(first ? { role: "super_admin" as const } : {}) })
+      .returning({ id: schema.users.id, name: schema.users.name, email: schema.users.email });
+    await logActivity({ action: "user.add", type: "user", id: added.id, label: added.name, changes: { email: [null, added.email] } });
     return undefined;
   });
 }
@@ -1345,14 +1394,17 @@ export async function createTeam(_prev: unknown, formData: FormData): Promise<Re
     const input = newTeam.parse(Object.fromEntries(formData));
     const leaderId = input.leaderId ?? null;
     const memberIds = [...new Set([...memberIdsOf(formData), ...(leaderId ? [leaderId] : [])])];
+    let created: number | null = null;
     try {
       await db.transaction(async (tx) => {
         const [team] = await tx.insert(schema.teams).values({ name: input.name, maxOff: input.maxOff }).returning({ id: schema.teams.id });
         await setMembers(tx, team.id, memberIds, leaderId);
+        created = team.id;
       });
     } catch (e) {
       teamNameError(e, input.name);
     }
+    await logActivity({ action: "team.create", type: "team", id: created, label: input.name, changes: { leaderId: [null, leaderId] } });
     return undefined;
   });
 }
@@ -1364,6 +1416,8 @@ export async function updateTeam(teamId: number, _prev: unknown, formData: FormD
     const input = newTeam.parse(Object.fromEntries(formData));
     const leaderId = input.leaderId ?? null;
     const memberIds = [...new Set([...memberIdsOf(formData), ...(leaderId ? [leaderId] : [])])];
+    const before = await db.query.teams.findFirst({ where: eq(schema.teams.id, teamId) });
+    const membersBefore = (await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.teamId, teamId))).map((u) => u.id);
     try {
       await db.transaction(async (tx) => {
         await tx.update(schema.teams).set({ name: input.name, maxOff: input.maxOff }).where(eq(schema.teams.id, teamId));
@@ -1371,6 +1425,14 @@ export async function updateTeam(teamId: number, _prev: unknown, formData: FormD
       });
     } catch (e) {
       teamNameError(e, input.name);
+    }
+    if (before) {
+      const changes = diff(before, { name: input.name, maxOff: input.maxOff, leaderId: memberIds.includes(leaderId ?? -1) ? leaderId : null });
+      const joined = memberIds.filter((id) => !membersBefore.includes(id));
+      const left = membersBefore.filter((id) => !memberIds.includes(id));
+      if (joined.length) changes.joined = [null, joined];
+      if (left.length) changes.left = [left, null];
+      await logActivity({ action: "team.update", type: "team", id: teamId, label: input.name, changes });
     }
     return undefined;
   });
@@ -1385,7 +1447,9 @@ export async function setParentTeam(teamId: number, parentTeamId: number | null)
       if (id === teamId) throw new Error("A team can't report to itself or to a team below it.");
       id = (await db.query.teams.findFirst({ where: eq(schema.teams.id, id), columns: { parentTeamId: true } }))?.parentTeamId ?? null;
     }
+    const before = await db.query.teams.findFirst({ where: eq(schema.teams.id, teamId) });
     await db.update(schema.teams).set({ parentTeamId }).where(eq(schema.teams.id, teamId));
+    if (before) await logActivity({ action: "team.update", type: "team", id: teamId, label: before.name, changes: diff(before, { parentTeamId }) });
     return undefined;
   });
 }
@@ -1393,7 +1457,9 @@ export async function setParentTeam(teamId: number, parentTeamId: number | null)
 export async function setTeamLeader(teamId: number, leaderId: number | null) {
   return run(async () => {
     await requireRole("super_admin");
+    const before = await db.query.teams.findFirst({ where: eq(schema.teams.id, teamId) });
     await db.transaction((tx) => assignLeader(tx, teamId, leaderId));
+    if (before) await logActivity({ action: "team.update", type: "team", id: teamId, label: before.name, changes: diff(before, { leaderId }) });
     return undefined;
   });
 }
@@ -1402,11 +1468,13 @@ export async function setTeamLeader(teamId: number, leaderId: number | null) {
 export async function setUserTeam(userId: number, teamId: number | null) {
   return run(async () => {
     await requireRole("super_admin");
+    const before = await db.query.users.findFirst({ where: eq(schema.users.id, userId) });
     await db.transaction(async (tx) => {
       await tx.update(schema.users).set({ teamId }).where(eq(schema.users.id, userId));
       const leads = and(eq(schema.teams.leaderId, userId), teamId ? ne(schema.teams.id, teamId) : undefined);
       await tx.update(schema.teams).set({ leaderId: null }).where(leads);
     });
+    if (before) await logActivity({ action: "user.update", type: "user", id: userId, label: before.name, changes: diff(before, { teamId }) });
     return undefined;
   });
 }
@@ -1418,6 +1486,7 @@ export async function setUserTeam(userId: number, teamId: number | null) {
 export async function deleteTeam(teamId: number) {
   return run(async () => {
     await requireRole("super_admin");
+    const label = await labelOf("team", teamId);
     await db.transaction(async (tx) => {
       await tx.update(schema.users).set({ teamId: null }).where(eq(schema.users.teamId, teamId));
       await tx.update(schema.tasks).set({ teamId: null }).where(eq(schema.tasks.teamId, teamId));
@@ -1425,6 +1494,7 @@ export async function deleteTeam(teamId: number) {
       await tx.update(schema.teams).set({ leaderId: null }).where(eq(schema.teams.id, teamId));
       await tx.delete(schema.teams).where(eq(schema.teams.id, teamId));
     });
+    await logActivity({ action: "team.delete", type: "team", id: teamId, label });
     return undefined;
   });
 }
@@ -1443,6 +1513,18 @@ export async function setUrgencyLevels(_prev: unknown, formData: FormData): Prom
   return run(async () => {
     await requireRole("super_admin");
     const input = levels.parse(Object.fromEntries(formData));
+    const stored = new Map(
+      (await db.select().from(schema.appState).where(inArray(schema.appState.key, [CRITICAL_KEY, APPROACHING_KEY]))).map((r) => [r.key, Number(r.value)]),
+    );
+    await logActivity({
+      action: "settings.urgency",
+      type: "settings",
+      label: "Urgency levels",
+      changes: diff(
+        { approachingHours: stored.get(APPROACHING_KEY) ?? null, criticalHours: stored.get(CRITICAL_KEY) ?? null },
+        { approachingHours: input.approachingHours, criticalHours: input.criticalHours },
+      ),
+    });
     for (const [key, value] of [
       [CRITICAL_KEY, input.criticalHours],
       [APPROACHING_KEY, input.approachingHours],
@@ -1508,25 +1590,24 @@ export async function updateUser(userId: number, _prev: unknown, formData: FormD
     const fields = Object.fromEntries(formData);
     try {
       if (auth.role !== "super_admin") {
-        const person = await db.query.users.findFirst({ where: eq(schema.users.id, userId), columns: { teamId: true } });
+        const person = await db.query.users.findFirst({ where: eq(schema.users.id, userId) });
         if (!person || person.teamId === null || !auth.ledTeamIds.includes(person.teamId)) {
           throw new Error("You can only edit people in the teams you lead.");
         }
         const input = editedDetails.parse(fields);
         // A team lead's own vacation days are set by the lead above them or a super admin.
         const ownDays = userId === auth.user.id;
-        await db
-          .update(schema.users)
-          .set({
-            name: input.name,
-            jobTitle: input.jobTitle,
-            startedOn: input.startedOn,
-            phone: input.phone,
-            birthDate: input.birthDate,
-            address: input.address,
-            ...(input.annualLeaveDays !== undefined && !ownDays ? { annualLeaveDays: input.annualLeaveDays } : {}),
-          })
-          .where(eq(schema.users.id, userId));
+        const next = {
+          name: input.name,
+          jobTitle: input.jobTitle,
+          startedOn: input.startedOn,
+          phone: input.phone,
+          birthDate: input.birthDate,
+          address: input.address,
+          ...(input.annualLeaveDays !== undefined && !ownDays ? { annualLeaveDays: input.annualLeaveDays } : {}),
+        };
+        await db.update(schema.users).set(next).where(eq(schema.users.id, userId));
+        await logActivity({ action: "user.update", type: "user", id: userId, label: input.name, changes: diff(person, next, ["phone", "birthDate", "address"]) });
         return undefined;
       }
       const input = editedUser.parse(fields);
@@ -1535,26 +1616,28 @@ export async function updateUser(userId: number, _prev: unknown, formData: FormD
         const admins = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.role, "super_admin"));
         if (admins.length <= 1 && admins[0]?.id === userId) throw new Error("There must be at least one super admin.");
       }
+      const before = await db.query.users.findFirst({ where: eq(schema.users.id, userId) });
+      const next = {
+        name: input.name,
+        email: input.email,
+        teamId,
+        role: input.role,
+        hubstaffUserId: input.hubstaffUserId ?? null,
+        jobTitle: input.jobTitle,
+        startedOn: input.startedOn,
+        phone: input.phone,
+        birthDate: input.birthDate,
+        address: input.address,
+        ...(input.annualLeaveDays !== undefined ? { annualLeaveDays: input.annualLeaveDays } : {}),
+      };
       await db.transaction(async (tx) => {
-        await tx
-          .update(schema.users)
-          .set({
-            name: input.name,
-            email: input.email,
-            teamId,
-            role: input.role,
-            hubstaffUserId: input.hubstaffUserId ?? null,
-            jobTitle: input.jobTitle,
-            startedOn: input.startedOn,
-            phone: input.phone,
-            birthDate: input.birthDate,
-            address: input.address,
-            ...(input.annualLeaveDays !== undefined ? { annualLeaveDays: input.annualLeaveDays } : {}),
-          })
-          .where(eq(schema.users.id, userId));
+        await tx.update(schema.users).set(next).where(eq(schema.users.id, userId));
         const leads = and(eq(schema.teams.leaderId, userId), teamId ? ne(schema.teams.id, teamId) : undefined);
         await tx.update(schema.teams).set({ leaderId: null }).where(leads);
       });
+      if (before) {
+        await logActivity({ action: "user.update", type: "user", id: userId, label: input.name, changes: diff(before, next, ["phone", "birthDate", "address"]) });
+      }
     } catch (e) {
       const cause = String(e instanceof Error ? (e.cause ?? e) : e);
       if (cause.includes("users_email_unique")) throw new Error("Someone else already signs in with this email.");
@@ -1608,6 +1691,14 @@ export async function moveSessionTime(sessionId: number, toTaskId: number) {
           );
       }
       await tx.update(schema.workSessions).set({ taskId: toTaskId }).where(eq(schema.workSessions.id, sessionId));
+    });
+    const minutes = Math.round((ended.getTime() - session.startedAt.getTime()) / 60000);
+    await logActivity({
+      action: "time.move",
+      type: "task",
+      id: toTaskId,
+      label: to.title,
+      changes: { taskId: [from.id, to.id], minutes: [null, minutes], userId: [null, session.userId] },
     });
     return { toTaskId };
   });

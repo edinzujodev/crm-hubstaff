@@ -33,6 +33,7 @@ const HR_PAGES: Record<string, string> = {
   people: "People",
   teams: "Teams",
   holidays: "Holidays",
+  activity: "Activity",
 };
 /** Named pages one level under a section (not detail pages with an id). */
 const SUBPAGES: Record<string, string> = {

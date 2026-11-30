@@ -21,7 +21,7 @@ const NAMED: Partial<Record<EntityType, [table: string, column: string]>> = {
   lead: ["leads", "name"],
 };
 
-async function labelOf(type: EntityType, id: number): Promise<string | null> {
+export async function labelOf(type: EntityType, id: number): Promise<string | null> {
   const where = NAMED[type];
   if (!where) return null;
   const rows = await db.execute<{ v: string }>(
