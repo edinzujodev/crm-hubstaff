@@ -215,7 +215,7 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
       halfDay: t.halfDay,
       days: countDays(t, daysOff),
       decisionNote: t.decisionNote,
-      decidedBy: decidedBy(t) !== null && decidedBy(t) !== id ? (names.get(decidedBy(t)!) ?? null) : null,
+      decidedBy: decidedBy(t) !== null ? (names.get(decidedBy(t)!) ?? null) : null,
       documents: t.kind === "sick" ? (documents.get(t.id) ?? []) : undefined,
     }));
 

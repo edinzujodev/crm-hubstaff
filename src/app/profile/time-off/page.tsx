@@ -43,8 +43,8 @@ async function TimeOffContent() {
   for (const t of history) {
     if (t.status === "approved") taken[t.kind] += countDays(t, daysOff, yearStart, yearEnd);
   }
-  // Who approved, rejected or revoked each request. Not shown when it was the person themselves (their own time off
-  // is approved straight away for team leads and super admins).
+  // Who approved, rejected or withdrew each request; "You" when it was the person themselves (their own time off is
+  // approved straight away for team leads and super admins).
   const decidedBy = (t: (typeof history)[number]) => (t.status === "cancelled" ? t.cancelledById : t.decidedById);
   const deciderIds = [...new Set(history.map(decidedBy).filter((id): id is number => id !== null && id !== me.id))];
   const deciders = new Map(
@@ -65,7 +65,7 @@ async function TimeOffContent() {
     halfDay: t.halfDay,
     days: countDays(t, daysOff),
     decisionNote: t.decisionNote,
-    decidedBy: deciders.get(decidedBy(t) ?? -1) ?? null,
+    decidedBy: decidedBy(t) === me.id ? "You" : (deciders.get(decidedBy(t) ?? -1) ?? null),
     documents: t.kind === "sick" ? (documents.get(t.id) ?? []) : undefined,
   }));
 

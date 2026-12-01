@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { Button } from "primereact/button";
 import { OverlayPanel } from "primereact/overlaypanel";
 import { useRef, useState, useTransition } from "react";
 import { deleteTimeOffDocument } from "@/app/hr/actions";
@@ -191,15 +192,17 @@ export function SickNotes({
       <SickNoteIcon documents={documents} onRemove={canEdit && !removing ? (d) => void remove(d) : undefined} />
       {missing && <span className="font-medium text-amber-700 dark:text-amber-400">No sick note yet</span>}
       {canEdit && (
-        <button
+        <Button
           type="button"
+          size="small"
+          severity="secondary"
+          outlined
+          icon="pi pi-paperclip"
+          label={busy ? "Attaching…" : "Attach"}
           onClick={pick}
           disabled={busy}
-          className="flex cursor-pointer items-center gap-1 font-medium text-primary hover:underline disabled:cursor-default disabled:opacity-60"
-        >
-          <i className="pi pi-plus text-[9px]" aria-hidden />
-          {busy ? "Attaching…" : missing ? "Attach" : "Add file"}
-        </button>
+          className="px-2 py-1 text-xs"
+        />
       )}
       {input}
       {confirmModal}

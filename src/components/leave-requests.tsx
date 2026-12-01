@@ -1,7 +1,7 @@
 import { SickNotes } from "@/components/sick-notes";
 import { DecideButtons, RequestStatus } from "@/components/time-off";
 import type { TimeOffDocument } from "@/lib/time-off-documents";
-import { fmtDays, fmtRange } from "@/lib/days";
+import { fmtDays, fmtShortRange } from "@/lib/days";
 import { KIND_LABEL, type TimeOffKind, type TimeOffStatus } from "@/lib/leave-days";
 
 export type LeaveRequest = {
@@ -45,9 +45,6 @@ function DateLeaf({ t }: { t: LeaveRequest }) {
   );
 }
 
-/** The columns: the request, its sick note, who decided, why it was rejected, and the status (or the decide buttons). */
-const COLUMNS = "md:grid md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_15rem] md:items-center md:gap-4";
-
 /** A cell's name, shown in front of it only on a phone, where the columns stack. */
 function CellLabel({ children }: { children: string }) {
   return <span className="mr-1.5 text-muted md:hidden">{children}:</span>;
@@ -55,10 +52,13 @@ function CellLabel({ children }: { children: string }) {
 
 const none = <span className="text-muted">—</span>;
 
+const hasNote = (t: LeaveRequest) => !!t.documents && t.status === "approved";
+const hasReason = (t: LeaveRequest) => t.status === "rejected" && !!t.decisionNote;
+
 /**
  * Time off, newest first, one row per request in columns: a calendar leaf with the kind, how long and the exact
  * dates; the sick note; who approved, rejected or withdrew it; the reason for a rejection; and the status on the right.
- * On a phone the columns stack under the request.
+ * A column that would be empty in every row is left out. On a phone the columns stack under the request.
  */
 export function LeaveRequests({
   items,
@@ -73,21 +73,40 @@ export function LeaveRequests({
   if (!items.length) {
     return <p className="px-5 py-6 text-sm text-muted">{empty}</p>;
   }
-  const hasSick = items.some((t) => t.documents);
+  const show = {
+    note: items.some(hasNote),
+    decider: items.some((t) => t.decidedBy),
+    reason: items.some(hasReason),
+    buttons: !!decideFor && items.some((t) => t.status === "pending"),
+  };
+  // Each row is its own grid, so every row gets the same fixed template. The status column is wide enough for Reject
+  // and Approve only when some row shows them.
+  const template = [
+    "minmax(11rem,1.4fr)",
+    show.note && "minmax(8rem,1fr)",
+    show.decider && "minmax(7rem,1fr)",
+    show.reason && "minmax(5rem,1.3fr)",
+    show.buttons ? "12.5rem" : "7rem",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const grid = "md:grid md:grid-cols-(--cols) md:items-center md:gap-3";
+  const cols = { "--cols": template } as React.CSSProperties;
   return (
     <div>
-      <div className={`hidden border-b border-border px-5 py-2 text-xs font-medium text-muted ${COLUMNS}`} aria-hidden>
+      <div className={`hidden border-b border-border px-5 py-2 text-xs font-medium text-muted ${grid}`} style={cols} aria-hidden>
         <span>Request</span>
-        <span>{hasSick ? "Sick note" : ""}</span>
-        <span>Decided by</span>
-        <span>Reason</span>
+        {show.note && <span>Sick note</span>}
+        {show.decider && <span>Decided by</span>}
+        {show.reason && <span>Reason</span>}
         <span className="text-right">Status</span>
       </div>
       <ul className="divide-y divide-border">
         {items.map((t) => (
           <li
             key={t.id}
-            className={`space-y-2 px-5 py-3.5 text-xs transition-opacity has-data-pending:opacity-60 md:space-y-0 ${COLUMNS} ${t.status === "cancelled" ? "opacity-60" : ""}`}
+            style={cols}
+            className={`space-y-2 px-5 py-3.5 text-xs transition-opacity has-data-pending:opacity-60 md:space-y-0 ${grid} ${t.status === "cancelled" ? "opacity-60" : ""}`}
           >
             <div className="flex min-w-0 items-center gap-4">
               <DateLeaf t={t} />
@@ -96,20 +115,26 @@ export function LeaveRequests({
                   <span className="font-semibold">{KIND_LABEL[t.kind]}</span>
                   <span className="text-muted">{t.halfDay && t.days <= 0.5 ? "Half day" : fmtDays(t.days)}</span>
                 </p>
-                <p className="text-muted tabular-nums">{fmtRange(t.startDate, t.endDate)}</p>
+                <p className="whitespace-nowrap text-muted tabular-nums">{fmtShortRange(t.startDate, t.endDate)}</p>
               </div>
             </div>
-            <div className={`min-w-0 ${t.documents && t.status === "approved" ? "" : "max-md:hidden"}`}>
-              {t.documents && t.status === "approved" ? <SickNotes timeOffId={t.id} documents={t.documents} canEdit /> : none}
-            </div>
-            <div className={`min-w-0 ${t.decidedBy ? "" : "max-md:hidden"}`}>
-              <CellLabel>Decided by</CellLabel>
-              {t.decidedBy ? <span className="font-medium">{t.decidedBy}</span> : none}
-            </div>
-            <div className={`min-w-0 break-words ${t.status === "rejected" && t.decisionNote ? "" : "max-md:hidden"}`}>
-              <CellLabel>Reason</CellLabel>
-              {t.status === "rejected" && t.decisionNote ? t.decisionNote : none}
-            </div>
+            {show.note && (
+              <div className={`min-w-0 ${hasNote(t) ? "" : "max-md:hidden"}`}>
+                {hasNote(t) ? <SickNotes timeOffId={t.id} documents={t.documents!} canEdit /> : none}
+              </div>
+            )}
+            {show.decider && (
+              <div className={`min-w-0 ${t.decidedBy ? "" : "max-md:hidden"}`}>
+                <CellLabel>Decided by</CellLabel>
+                {t.decidedBy ? <span className="font-medium">{t.decidedBy}</span> : none}
+              </div>
+            )}
+            {show.reason && (
+              <div className={`min-w-0 break-words ${hasReason(t) ? "" : "max-md:hidden"}`}>
+                <CellLabel>Reason</CellLabel>
+                {hasReason(t) ? t.decisionNote : none}
+              </div>
+            )}
             <div className="flex md:justify-end">
               {/* A waiting request the viewer can decide shows only its buttons; they say what it waits for. */}
               {decideFor && t.status === "pending" ? (

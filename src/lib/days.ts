@@ -62,6 +62,13 @@ export function fmtRange(from: string, to: string) {
   return from === to ? dmy(from) : `${dmy(from)} – ${dmy(to)}`;
 }
 
+/** A day with a two-digit year: "18/11/26". */
+const dmyShort = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(2, 4)}`;
+/** "18/11/26 – 20/11/26", or one day: "18/11/26". */
+export function fmtShortRange(from: string, to: string) {
+  return from === to ? dmyShort(from) : `${dmyShort(from)} – ${dmyShort(to)}`;
+}
+
 /** A due day from today: "Today", "Tomorrow", "In 3 days", "1 day overdue", "4 days overdue". */
 export function dueIn(day: string, today: string) {
   const n = Math.round((toUtc(day).getTime() - toUtc(today).getTime()) / 86_400_000);
