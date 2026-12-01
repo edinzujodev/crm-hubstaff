@@ -16,6 +16,7 @@ import { LeaveRequests, type LeaveRequest } from "@/components/leave-requests";
 import { DetailSkeleton } from "@/components/page-skeleton";
 import { SectionHead } from "@/components/section-head";
 import { KindBadge } from "@/components/time-off";
+import { filterCounts, matchesFilter, STATUS_FILTERS, StatusFilter, type StatusFilterKey } from "@/components/time-off-status-filter";
 import { pageGuard } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { dmy, fmtDays, fmtRange, ymd } from "@/lib/days";
@@ -35,6 +36,18 @@ const SERIES: StackSeries[] = [
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
+/** The filters on a person's requests: the ones on HR → Requests, plus Waiting (they can be decided here). All unless asked. */
+const FILTER_KEYS = ["waiting", "active", "rejected", "withdrawn", "all"] as const satisfies readonly StatusFilterKey[];
+
+/** A person page link that keeps the year and the status filter (each left out when it is the default). */
+function personHref(id: number, year: number | null, show: StatusFilterKey) {
+  const q = new URLSearchParams();
+  if (year !== null) q.set("year", String(year));
+  if (show !== "all") q.set("show", show);
+  const s = q.toString();
+  return `/hr/people/${id}${s ? `?${s}` : ""}`;
+}
+
 const zero = () => Object.fromEntries(TIME_OFF_KINDS.map((k) => [k, 0])) as Record<TimeOffKind, number>;
 
 /** "2 years 3 months" since a start day. */
@@ -49,8 +62,8 @@ function tenure(from: string, today: string) {
  * The year filter for everything below it: a bar with what is shown on the left and the years as a segmented control
  * (the same look as the status filter on Requests). Many years: arrows around the selected one instead.
  */
-function YearFilter({ id, year, min, max }: { id: number; year: number; min: number; max: number }) {
-  const href = (y: number) => `/hr/people/${id}?year=${y}`;
+function YearFilter({ id, year, min, max, show }: { id: number; year: number; min: number; max: number; show: StatusFilterKey }) {
+  const href = (y: number) => personHref(id, y, show);
   const tab = (on: boolean) =>
     `flex h-7 items-center rounded-md px-3 text-xs font-medium tabular-nums ${on ? "bg-foreground text-background" : "text-muted hover:bg-foreground/5 hover:text-foreground"}`;
   const years = Array.from({ length: max - min + 1 }, (_, i) => min + i);
@@ -99,7 +112,7 @@ function YearFilter({ id, year, min, max }: { id: number; year: number; min: num
  * One person's time off, for their team lead or a super admin: the year's balance, how their days off spread over the
  * months, the last few years side by side, and every request of the year.
  */
-async function PersonContent({ params, search }: { params: Promise<{ id: string }>; search: Promise<{ year?: string }> }) {
+async function PersonContent({ params, search }: { params: Promise<{ id: string }>; search: Promise<{ year?: string; show?: string }> }) {
   await connection();
   const auth = await pageGuard("super_admin", "leader");
   const id = Number((await params).id);
@@ -118,7 +131,9 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
     ...history.map((t) => Number(t.startDate.slice(0, 4))),
   );
   const lastYear = Math.max(current + 1, ...history.map((t) => Number(t.endDate.slice(0, 4))));
-  const asked = Number((await search).year);
+  const query = await search;
+  const asked = Number(query.year);
+  const show: StatusFilterKey = STATUS_FILTERS.find((f) => f.key === query.show)?.key ?? "all";
   const year = Number.isInteger(asked) && asked >= firstYear && asked <= lastYear ? asked : current;
   const [yearStart, yearEnd] = [ymd(year, 1, 1), ymd(year, 12, 31)];
   // Year by year: the last five years up to the one shown.
@@ -186,8 +201,11 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
   }));
   const yearColumns: StackColumn[] = byYear.map(({ year: y, v }) => ({ key: String(y), label: String(y), values: v, context: String(y) }));
 
-  const requests: LeaveRequest[] = history
-    .filter((t) => t.startDate <= yearEnd && t.endDate >= yearStart)
+  const yearRequests = history.filter((t) => t.startDate <= yearEnd && t.endDate >= yearStart);
+  const requestCounts = filterCounts(FILTER_KEYS, yearRequests);
+  const showLabel = STATUS_FILTERS.find((f) => f.key === show)!.label.toLowerCase();
+  const requests: LeaveRequest[] = yearRequests
+    .filter((t) => matchesFilter(show, t.status))
     .map((t) => ({
       id: t.id,
       kind: t.kind,
@@ -263,7 +281,7 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
               </span>
             )}
             {waiting.length > 0 && (
-              <Link href={decides ? "#requests" : "/hr/requests"} className="ml-auto flex items-center gap-1.5 font-medium text-amber-700 hover:underline dark:text-amber-400">
+              <Link href={decides ? `${personHref(id, null, "waiting")}#requests` : "/hr/requests"} className="ml-auto flex items-center gap-1.5 font-medium text-amber-700 hover:underline dark:text-amber-400">
                 <i className="pi pi-inbox text-xs" aria-hidden />
                 {waiting.length} {waiting.length === 1 ? "request" : "requests"} waiting for approval
               </Link>
@@ -272,7 +290,7 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
         )}
       </header>
 
-      <YearFilter id={id} year={year} min={firstYear} max={lastYear} />
+      <YearFilter id={id} year={year} min={firstYear} max={lastYear} show={show} />
 
       <LeaveTiles
         b={balance}
@@ -338,12 +356,19 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
           title={`Requests in ${year}`}
           sub={decides ? "Approve or reject waiting ones here; change or withdraw on Requests" : "To change or withdraw one, go to Requests"}
         >
-          <Link href="/hr/requests" className="text-sm text-muted hover:text-foreground hover:underline">
-            Open Requests
-          </Link>
+          <div className="flex flex-wrap items-center gap-3">
+            <StatusFilter keys={FILTER_KEYS} active={show} counts={requestCounts} href={(k) => personHref(id, year, k)} />
+            <Link href="/hr/requests" className="text-sm text-muted hover:text-foreground hover:underline">
+              Open Requests
+            </Link>
+          </div>
         </SectionHead>
         <div className="-mx-5">
-          <LeaveRequests items={requests} empty={`${person.name} has no time off in ${year}.`} decideFor={decides ? person.name : undefined} />
+          <LeaveRequests
+            items={requests}
+            empty={show === "all" ? `${person.name} has no time off in ${year}.` : `Nothing ${showLabel} in ${year}.`}
+            decideFor={decides ? person.name : undefined}
+          />
         </div>
       </section>
     </div>
@@ -353,7 +378,7 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
 export default function PersonPage({ params, searchParams }: PageProps<"/hr/people/[id]">) {
   return (
     <Suspense fallback={<DetailSkeleton />}>
-      <PersonContent params={params} search={searchParams as Promise<{ year?: string }>} />
+      <PersonContent params={params} search={searchParams as Promise<{ year?: string; show?: string }>} />
     </Suspense>
   );
 }

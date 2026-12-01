@@ -18,36 +18,14 @@ import { hrPeople, waitingRequests } from "@/lib/hr";
 import { canDecide, countDays } from "@/lib/time-off";
 import { documentsFor } from "@/lib/time-off-documents";
 import { SickNoteIcon } from "@/components/sick-notes";
+import { filterCounts, matchesFilter, STATUS_FILTERS, StatusFilter, type StatusFilterKey } from "@/components/time-off-status-filter";
 
-/** The time-off list shows one status at a time; Active (approved, and recorded sick leave) unless asked. */
-const FILTERS = [
-  { key: "active", label: "Active", statuses: ["approved"] },
-  { key: "rejected", label: "Rejected", statuses: ["rejected"] },
-  { key: "withdrawn", label: "Withdrawn", statuses: ["cancelled"] },
-  { key: "all", label: "All", statuses: ["approved", "rejected", "cancelled"] },
-] as const;
-type FilterKey = (typeof FILTERS)[number]["key"];
-
-function StatusFilter({ active, counts }: { active: FilterKey; counts: Record<FilterKey, number> }) {
-  const tab = (on: boolean) =>
-    `flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium ${on ? "bg-foreground text-background" : "text-muted hover:text-foreground"}`;
-  return (
-    <nav className="flex flex-wrap items-center gap-0.5 rounded-lg border border-border p-0.5" aria-label="Show time off">
-      {FILTERS.map((f) => (
-        <Link
-          key={f.key}
-          href={f.key === "active" ? "/hr/requests" : `/hr/requests?show=${f.key}`}
-          className={tab(f.key === active)}
-          aria-current={f.key === active ? "page" : undefined}
-          scroll={false}
-        >
-          {f.label}
-          <span className="tabular-nums opacity-60">{counts[f.key]}</span>
-        </Link>
-      ))}
-    </nav>
-  );
-}
+/**
+ * The time-off list shows one status at a time; Active (approved, and recorded sick leave) unless asked. Waiting
+ * requests have their own list at the top, so there is no Waiting filter here.
+ */
+const FILTER_KEYS = ["active", "rejected", "withdrawn", "all"] as const satisfies readonly StatusFilterKey[];
+const filterHref = (k: StatusFilterKey) => (k === "active" ? "/hr/requests" : `/hr/requests?show=${k}`);
 
 /**
  * For team leaders and super admins: requests waiting for a decision, and the recent time off of the people they look
@@ -56,7 +34,7 @@ function StatusFilter({ active, counts }: { active: FilterKey; counts: Record<Fi
 async function RequestsContent({ show }: { show: Promise<string | undefined> }) {
   await connection();
   const wanted = await show;
-  const filter = FILTERS.find((f) => f.key === wanted) ?? FILTERS[0];
+  const filter = STATUS_FILTERS.find((f) => f.key === wanted && (FILTER_KEYS as readonly string[]).includes(f.key)) ?? STATUS_FILTERS[1];
   const auth = await pageGuard("super_admin", "leader");
   const admin = auth.role === "super_admin";
   const today = localDay(new Date(), config.timeZone);
@@ -103,10 +81,8 @@ async function RequestsContent({ show }: { show: Promise<string | undefined> }) 
       : [],
   );
   const byId = new Map(everyone.map((p) => [p.id, p]));
-  const counts = Object.fromEntries(
-    FILTERS.map((f) => [f.key, rows.filter((r) => (f.statuses as readonly string[]).includes(r.status)).length]),
-  ) as Record<FilterKey, number>;
-  const shownRows = rows.filter((r) => (filter.statuses as readonly string[]).includes(r.status));
+  const counts = filterCounts(FILTER_KEYS, rows);
+  const shownRows = rows.filter((r) => matchesFilter(filter.key, r.status));
   // For changing someone's time off from the list at the bottom.
   const form = {
     me: { id: auth.user.id, name: auth.user.name },
@@ -161,7 +137,7 @@ async function RequestsContent({ show }: { show: Promise<string | undefined> }) 
       <div className="card overflow-hidden">
         <div className="flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
           <h2 className="text-base font-semibold">Time off</h2>
-          <StatusFilter active={filter.key} counts={counts} />
+          <StatusFilter keys={FILTER_KEYS} active={filter.key} counts={counts} href={filterHref} />
         </div>
         <DataGrid
           flush
