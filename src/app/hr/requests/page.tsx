@@ -6,7 +6,6 @@ import { PersonLink } from "@/components/person-link";
 import { fmtNum } from "@/components/balance-tiles";
 import { DataGrid } from "@/components/data-grid";
 import { HrSuspense, HrTabs } from "@/components/hr-tabs";
-import Link from "next/link";
 import { DecideButtons, KindBadge, StatusBadge } from "@/components/time-off";
 import { TimeOffFormProvider, TimeOffRowMenu } from "@/components/time-off-entry";
 import { pageGuard } from "@/lib/auth";
