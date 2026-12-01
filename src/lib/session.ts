@@ -24,20 +24,15 @@ function setCookie(jar: Awaited<ReturnType<typeof cookies>>, token: string, expi
   });
 }
 
-/**
- * Signs a person in: stores a session and sets its cookie. Replaces any session this browser already had.
- * With `mfaPending` the session only lets them type their authenticator code (/login/verify); it counts as signed
- * in once the code is right. A pending session lasts 10 minutes.
- */
-export async function createSession(userId: number, { mfaPending = false }: { mfaPending?: boolean } = {}) {
+/** Signs a person in: stores a session and sets its cookie. Replaces any session this browser already had. */
+export async function createSession(userId: number) {
   await destroySession();
   const token = randomBytes(32).toString("base64url");
-  const expiresAt = new Date(Date.now() + (mfaPending ? 10 * 60 * 1000 : IDLE_MS));
-  await db.insert(schema.authSessions).values({ id: hash(token), userId, expiresAt, mfaPending });
-  setCookie(await cookies(), token, mfaPending ? expiresAt : new Date(Date.now() + MAX_AGE_MS));
+  await db.insert(schema.authSessions).values({ id: hash(token), userId, expiresAt: new Date(Date.now() + IDLE_MS) });
+  setCookie(await cookies(), token, new Date(Date.now() + MAX_AGE_MS));
 }
 
-/** The live session behind a cookie token and its person, pending or not. */
+/** The live session behind a cookie token and its person. */
 export async function sessionByToken(token: string) {
   const [row] = await db
     .select({ session: schema.authSessions, user: schema.users })
@@ -58,7 +53,7 @@ export async function sessionByToken(token: string) {
 
 /**
  * The person is using the app: pushes this browser's idle deadline IDLE_MINUTES ahead (never past the session's
- * SESSION_DAYS limit). Returns the new deadline, or null when there is no live, fully signed-in session.
+ * SESSION_DAYS limit). Returns the new deadline, or null when there is no live session.
  */
 export async function touchSession(): Promise<Date | null> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
@@ -73,7 +68,6 @@ export async function touchSession(): Promise<Date | null> {
     .where(
       and(
         eq(schema.authSessions.id, hash(token)),
-        eq(schema.authSessions.mfaPending, false),
         gt(schema.authSessions.expiresAt, sql`now()`),
         gt(schema.authSessions.createdAt, new Date(now - MAX_AGE_MS)),
       ),
@@ -85,7 +79,7 @@ export async function touchSession(): Promise<Date | null> {
 /** When this browser's session runs out if nothing else happens, or null if it already has. Changes nothing. */
 export async function sessionDeadline(): Promise<Date | null> {
   const row = await cookieSession();
-  return row && !row.session.mfaPending ? row.session.expiresAt : null;
+  return row ? row.session.expiresAt : null;
 }
 
 async function cookieSession() {
@@ -93,38 +87,10 @@ async function cookieSession() {
   return token ? sessionByToken(token) : null;
 }
 
-/** The person signed in with this browser's cookie, or null. A session still waiting for its 2FA code doesn't count. */
+/** The person signed in with this browser's cookie, or null. */
 export async function sessionUser() {
   const row = await cookieSession();
-  return row && !row.session.mfaPending ? row.user : null;
-}
-
-/** The session waiting for its authenticator code, with its person, or null. */
-export async function pendingSession() {
-  const row = await cookieSession();
-  return row?.session.mfaPending ? row : null;
-}
-
-/** The authenticator code was right: the pending session becomes a full one. */
-export async function completePendingSession() {
-  const jar = await cookies();
-  const token = jar.get(SESSION_COOKIE)?.value;
-  if (!token) return;
-  await db
-    .update(schema.authSessions)
-    .set({ mfaPending: false, mfaFailures: 0, expiresAt: new Date(Date.now() + IDLE_MS) })
-    .where(eq(schema.authSessions.id, hash(token)));
-  setCookie(jar, token, new Date(Date.now() + MAX_AGE_MS));
-}
-
-/** One more wrong authenticator code on a pending session. Returns how many wrong codes it has now. */
-export async function countFailedCode(sessionId: string) {
-  const [row] = await db
-    .update(schema.authSessions)
-    .set({ mfaFailures: sql`${schema.authSessions.mfaFailures} + 1` })
-    .where(eq(schema.authSessions.id, sessionId))
-    .returning({ failures: schema.authSessions.mfaFailures });
-  return row?.failures ?? 0;
+  return row ? row.user : null;
 }
 
 export async function destroySession() {
@@ -134,9 +100,9 @@ export async function destroySession() {
   jar.delete(SESSION_COOKIE);
 }
 
-/** Two-step verification or the first-sign-in details are still missing: the person belongs on /welcome. */
-export function needsSetup(user: { onboardedAt: Date | null; totpEnabledAt: Date | null }) {
-  return !user.onboardedAt || (!user.totpEnabledAt && twoFactorRequired());
+/** The first-sign-in details are still missing: the person belongs on /welcome. */
+export function needsSetup(user: { onboardedAt: Date | null }) {
+  return !user.onboardedAt;
 }
 
 /** An approved person: their email is in HR → People. Case doesn't matter. */
@@ -157,14 +123,6 @@ export function authMode(): "google" | "mock" | "none" {
   if (process.env.DEV_LOGIN === "1" && process.env.NODE_ENV !== "production") return "mock";
   if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) return "google";
   return process.env.NODE_ENV === "production" ? "none" : "mock";
-}
-
-/**
- * Two-step verification only applies to real Google sign-in. With the stand-in sign-in (testing, or no Google set
- * up yet) nobody is asked for a code or sent to set up an authenticator. authMode() is never "mock" in production.
- */
-export function twoFactorRequired() {
-  return authMode() === "google";
 }
 
 /** The address Google sends people back to. Set APP_URL when the app is behind a proxy or on a real domain. */

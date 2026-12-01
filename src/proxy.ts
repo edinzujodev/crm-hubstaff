@@ -5,9 +5,8 @@ import { needsSetup, sessionByToken } from "@/lib/session";
 /**
  * Routes people to the right place before a page loads:
  * - no session cookie: the login page;
- * - signed in with Google but the authenticator code is still missing: /login/verify;
- * - two-step verification or the first-sign-in setup not done yet: /welcome.
- * This is routing only. Access itself is checked on the server (getAuth refuses a session still waiting for its code).
+ * - the first-sign-in setup not done yet: /welcome.
+ * This is routing only. Access itself is checked on the server (getAuth).
  */
 export async function proxy(request: NextRequest) {
   const token = request.cookies.get(SESSION_COOKIE)?.value;
@@ -19,7 +18,6 @@ export async function proxy(request: NextRequest) {
 
   const row = await sessionByToken(token);
   if (!row) return NextResponse.next(); // expired or unknown: the page sends them to /login
-  if (row.session.mfaPending) return NextResponse.redirect(new URL("/login/verify", request.url));
   if (needsSetup(row.user) && path !== "/welcome") return NextResponse.redirect(new URL("/welcome", request.url));
   return NextResponse.next();
 }

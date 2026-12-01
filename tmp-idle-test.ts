@@ -24,10 +24,6 @@ try {
   console.log("POST idle-expired ", await call("POST"));
   await db.update(schema.authSessions).set({ expiresAt: sql`now() + interval '1 hour'`, createdAt: sql`now() - interval '15 days'` }).where(eq(schema.authSessions.id, id));
   console.log("GET  over 14d ", await call("GET"));
-  await db.update(schema.authSessions).set({ expiresAt: sql`now() + interval '1 hour'`, createdAt: sql`now()`, mfaPending: true }).where(eq(schema.authSessions.id, id));
-  console.log("POST mfa pending", await call("POST"));
-  const page = await fetch("http://localhost:3000/dashboard", { headers: { cookie: `crm_session=${token}` }, redirect: "manual" });
-  console.log("dashboard w/ pending", page.status, page.headers.get("location"));
 } finally {
   await db.delete(schema.authSessions).where(eq(schema.authSessions.id, id));
   process.exit(0);

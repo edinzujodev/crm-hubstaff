@@ -3,7 +3,7 @@
 import { Button, InputText, Select } from "@/components/ui";
 import Link from "next/link";
 import { useCallback, useState } from "react";
-import { resetTwoFactor, setUserBlocked, signOutUser } from "@/app/actions";
+import { setUserBlocked, signOutUser } from "@/app/actions";
 import { RowMenu } from "@/components/row-menu";
 import { notify } from "@/lib/toast";
 import { DataGrid } from "@/components/data-grid";
@@ -27,8 +27,6 @@ export type Person = {
   address: string | null;
   /** The viewer may change their vacation days (not a team lead's own). */
   canSetDays: boolean;
-  /** Two-step verification (authenticator app) is set up. */
-  twoFactor: boolean;
   /** Blocked by a super admin: signed out and can't sign in. */
   blocked: boolean;
   /** The viewer themselves (they can't sign out or block themselves from here). */
@@ -228,7 +226,7 @@ export function PeopleList({
           "Person",
           "Team",
           "Role",
-          ...(admin ? ["Hubstaff user id", "Two-step"] : []),
+          ...(admin ? ["Hubstaff user id"] : []),
         ]}
         empty={
           <>
@@ -299,7 +297,6 @@ export function PeopleList({
                       {p.hubstaffUserId}
                     </span>
                   ),
-                  <TwoFactorCell key="2fa" person={p} />,
                 ]
               : []),
           ],

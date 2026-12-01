@@ -89,20 +89,6 @@ async function ProfileContent() {
             <span className="text-xs text-muted">Google sign-in isn&apos;t set up yet (development sign-in).</span>
           )}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-          <dl>
-            <Fact label="Two-step verification">
-              {me.totpEnabledAt ? (
-                <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
-                  <i className="pi pi-shield text-xs" aria-hidden /> On · authenticator app since {fmtDate(localDay(me.totpEnabledAt, config.timeZone))}
-                </span>
-              ) : (
-                "Off"
-              )}
-            </Fact>
-          </dl>
-          <span className="text-xs text-muted">New phone? Ask your super admin to reset it, then set it up again.</span>
-        </div>
       </section>
     </div>
   );

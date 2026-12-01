@@ -3,19 +3,15 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { eq } from "drizzle-orm";
-import QRCode from "qrcode";
 import { db, schema } from "@/db";
 import { AuthLogo, AuthShell, AuthShellLoading } from "@/components/auth-shell";
 import { LoginIllustration } from "@/components/login-illustration";
-import { AboutForm, CompanyForm, TotpSetupForm } from "@/components/welcome-forms";
+import { AboutForm, CompanyForm } from "@/components/welcome-forms";
 import { getAuth } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { localDay } from "@/lib/format";
-import { twoFactorRequired } from "@/lib/session";
-import { groupSecret, newTotpSecret, totpUri } from "@/lib/totp";
 
 const STEPS = [
-  { title: "Secure your account", sub: "Set up two-step verification" },
   { title: "Tell us about yourself", sub: "So your colleagues know who you are" },
   { title: "You at the company", sub: "Your role and when you started" },
 ];
@@ -71,48 +67,17 @@ async function WelcomeContent({ searchParams }: { searchParams: Promise<{ step?:
   const wanted = (await searchParams).step;
   const today = localDay(new Date(), config.timeZone);
 
-  // Without Google sign-in there is no two-step verification, so that step counts as done.
-  const secured = !!me.totpEnabledAt || !twoFactorRequired();
-
   // Everything done: the "all set" screen right after the last step (finishing refreshes this page while it still
-  // shows step 3, so any step in the link counts), otherwise straight to the dashboard.
-  if (me.onboardedAt && secured) {
+  // shows step 2, so any step in the link counts), otherwise straight to the dashboard.
+  if (me.onboardedAt) {
     if (wanted) return <Done name={me.name} />;
     redirect("/dashboard");
   }
 
-  // Two-step verification always comes first.
-  const step = !secured ? 0 : wanted === "3" ? 2 : 1;
-
-  // Someone who finished the setup before and only needs the authenticator again (e.g. after a super admin reset
-  // it) gets just that, without the "Get started" steps, and goes straight to the dashboard afterwards.
-  if (me.onboardedAt) {
-    return (
-      <AuthShell
-        wide
-        side={
-          <>
-            <AuthLogo />
-            <div className="space-y-1">
-              <h2 className="text-3xl font-semibold">Welcome back</h2>
-              <p className="text-sm text-white/70">Set up two-step verification again to continue.</p>
-            </div>
-          </>
-        }
-      >
-        <div className="space-y-1 px-6 pb-6 pt-10 text-center sm:pt-12">
-          <h1 className="text-xl font-semibold tracking-tight">{STEPS[0]!.title}</h1>
-          <p className="text-sm text-muted">{STEPS[0]!.sub}</p>
-        </div>
-        <TotpSetupForm {...await totpSetup(me)} next="/dashboard" label="Continue" />
-      </AuthShell>
-    );
-  }
+  const step = wanted === "2" ? 1 : 0;
 
   let body: React.ReactNode;
   if (step === 0) {
-    body = <TotpSetupForm {...await totpSetup(me)} next="/welcome?step=2" label="Next step" />;
-  } else if (step === 1) {
     body = (
       <AboutForm
         today={today}
@@ -154,17 +119,6 @@ async function WelcomeContent({ searchParams }: { searchParams: Promise<{ step?:
   );
 }
 
-/** What the authenticator step shows. A secret is made the first time it opens and kept until the first code confirms it. */
-async function totpSetup(me: { id: number; email: string; totpSecret: string | null }) {
-  let secret = me.totpSecret;
-  if (!secret) {
-    secret = newTotpSecret();
-    await db.update(schema.users).set({ totpSecret: secret }).where(eq(schema.users.id, me.id));
-  }
-  const qrSvg = await QRCode.toString(totpUri(secret, me.email), { type: "svg", margin: 0, errorCorrectionLevel: "M" });
-  return { qrSvg, secret: groupSecret(secret), account: me.email };
-}
-
 function Done({ name }: { name: string }) {
   return (
     <AuthShell>
@@ -174,7 +128,7 @@ function Done({ name }: { name: string }) {
         </div>
         <div className="space-y-1.5">
           <h1 className="text-2xl font-semibold tracking-tight">You&apos;re all set, {name.split(/\s+/)[0]}!</h1>
-          <p className="text-sm text-muted">Your account is secured and your profile is ready.</p>
+          <p className="text-sm text-muted">Your profile is ready.</p>
         </div>
         <Link href="/dashboard" className="p-button gap-2 no-underline">
           Let&apos;s start <i className="pi pi-arrow-right text-sm" aria-hidden />
@@ -184,7 +138,7 @@ function Done({ name }: { name: string }) {
   );
 }
 
-/** First sign-in: two-step verification, then a few details about the person, then the dashboard. */
+/** First sign-in: a few details about the person, then the dashboard. */
 export default function WelcomePage({ searchParams }: PageProps<"/welcome">) {
   return (
     <Suspense fallback={<AuthShellLoading wide />}>

@@ -63,11 +63,6 @@ export async function GET(request: Request) {
     return fail(request, "blocked");
   }
 
-  // With two-step verification set up, Google alone isn't enough: the authenticator code comes next.
-  if (user.totpEnabledAt) {
-    await createSession(user.id, { mfaPending: true });
-    return Response.redirect(new URL("/login/verify", request.url));
-  }
   await createSession(user.id);
   await logActivity({ action: "auth.sign_in", type: "user", id: user.id, label: user.name, actorId: user.id });
   return Response.redirect(new URL("/", request.url));

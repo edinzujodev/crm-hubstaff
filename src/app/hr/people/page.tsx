@@ -43,7 +43,6 @@ async function PeopleContent() {
     birthDate: u.birthDate,
     address: u.address,
     canSetDays: admin || u.id !== auth.user.id,
-    twoFactor: !!u.totpEnabledAt,
     blocked: !!u.blockedAt,
     isMe: u.id === auth.user.id,
   }));

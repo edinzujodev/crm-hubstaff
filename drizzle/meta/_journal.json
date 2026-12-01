@@ -281,6 +281,13 @@
       "when": 1796047955302,
       "tag": "0039_holiday_region",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796117629512,
+      "tag": "0040_drop_two_step",
+      "breakpoints": true
     }
   ]
 }

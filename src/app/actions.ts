@@ -8,14 +8,10 @@ import { db, schema } from "@/db";
 import { requireCurrentUser } from "@/lib/current-user";
 import {
   authMode,
-  completePendingSession,
-  countFailedCode,
   createSession,
   destroySession,
   findApprovedUser,
-  pendingSession,
 } from "@/lib/session";
-import { verifyTotp } from "@/lib/totp";
 import { APPROACHING_KEY, CRITICAL_KEY } from "@/lib/urgency-settings";
 import { canManageTask, getAuth, requireAuth, requireRole, requireTask } from "@/lib/auth";
 import { hubstaff } from "@/lib/hubstaff";
@@ -52,7 +48,6 @@ export async function mockSignIn(_prev: unknown, formData: FormData): Promise<{ 
   const user = await findApprovedUser(String(formData.get("email") ?? ""));
   if (!user) return { error: "That account isn't on the approved list. Ask a super admin to add your email in HR → People." };
   if (user.blockedAt) return { error: "That account is blocked." };
-  // No authenticator code with the stand-in sign-in: two-step verification only applies to Google (twoFactorRequired).
   await createSession(user.id);
   redirect("/");
 }

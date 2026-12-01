@@ -4,9 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState, type ReactNode } from "react";
 import { Button, InputText } from "@/components/ui";
-import { CodeInput } from "@/components/code-input";
 import { DateInput } from "@/components/date-input";
-import { confirmTotpSetup, finishOnboarding, saveOnboardingAbout } from "@/app/actions";
+import { finishOnboarding, saveOnboardingAbout } from "@/app/actions";
 
 type State = { ok: true; data: undefined } | { ok: false; error: string } | null;
 
@@ -63,10 +62,10 @@ function Field({ label, hint, children, optional }: { label: string; hint?: stri
 
 export type AboutValues = { name: string; phone: string; birthDate: string; address: string };
 
-/** Step 2: about you. */
+/** Step 1: about you. */
 export function AboutForm({ initial, today }: { initial: AboutValues; today: string }) {
   const [state, action, pending] = useActionState(saveOnboardingAbout, null);
-  useNextOnSuccess(state, "/welcome?step=3");
+  useNextOnSuccess(state, "/welcome?step=2");
   const [values, setValues] = useState(initial);
   const field = (k: keyof AboutValues) => ({
     name: k,
@@ -96,7 +95,7 @@ export function AboutForm({ initial, today }: { initial: AboutValues; today: str
   );
 }
 
-/** Step 3: you at the company. Finishing it shows the "all set" screen. */
+/** Step 2: you at the company. Finishing it shows the "all set" screen. */
 export function CompanyForm({
   initial,
   today,
@@ -142,7 +141,7 @@ export function CompanyForm({
         </div>
         <ErrorNote state={state} />
       </Body>
-      <StepFooter back="/welcome?step=2" pending={pending} label="Finish" disabled={!jobTitle.trim()} />
+      <StepFooter back="/welcome" pending={pending} label="Finish" disabled={!jobTitle.trim()} />
     </form>
   );
 }
