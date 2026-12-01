@@ -45,33 +45,20 @@ function DateLeaf({ t }: { t: LeaveRequest }) {
   );
 }
 
-/** Who approved, rejected or withdrew a request, and why it was rejected: one small line. */
-function Decision({ t }: { t: LeaveRequest }) {
-  const rejected = t.status === "rejected";
-  const verb = rejected ? "Rejected" : t.status === "cancelled" ? "Withdrawn" : "Approved";
-  return (
-    <p className={`flex items-start gap-1.5 text-xs ${rejected ? "text-red-700 dark:text-red-300" : "text-muted"}`}>
-      <i className={`pi ${rejected ? "pi-times-circle" : "pi-user"} mt-0.5 text-[10px]`} aria-hidden />
-      <span className="min-w-0">
-        {t.decidedBy && (
-          <>
-            {verb} by <span className="font-medium">{t.decidedBy}</span>
-          </>
-        )}
-        {rejected && t.decisionNote && (
-          <>
-            {t.decidedBy && " · "}
-            Reason: {t.decisionNote}
-          </>
-        )}
-      </span>
-    </p>
-  );
+/** The columns: the request, its sick note, who decided, why it was rejected, and the status (or the decide buttons). */
+const COLUMNS = "md:grid md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_15rem] md:items-center md:gap-4";
+
+/** A cell's name, shown in front of it only on a phone, where the columns stack. */
+function CellLabel({ children }: { children: string }) {
+  return <span className="mr-1.5 text-muted md:hidden">{children}:</span>;
 }
 
+const none = <span className="text-muted">—</span>;
+
 /**
- * Time off, newest first. Each request reads as one line: a calendar leaf with the dates, the kind and how long, the
- * exact dates, and the status on the right; who decided and the sick note under it.
+ * Time off, newest first, one row per request in columns: a calendar leaf with the kind, how long and the exact
+ * dates; the sick note; who approved, rejected or withdrew it; the reason for a rejection; and the status on the right.
+ * On a phone the columns stack under the request.
  */
 export function LeaveRequests({
   items,
@@ -86,33 +73,54 @@ export function LeaveRequests({
   if (!items.length) {
     return <p className="px-5 py-6 text-sm text-muted">{empty}</p>;
   }
+  const hasSick = items.some((t) => t.documents);
   return (
-    <ul className="divide-y divide-border">
-      {items.map((t) => (
-        <li
-          key={t.id}
-          className={`flex gap-4 px-5 py-3.5 transition-opacity has-data-pending:opacity-60 ${t.status === "cancelled" ? "opacity-60" : ""}`}
-        >
-          <DateLeaf t={t} />
-          <div className="min-w-0 flex-1 space-y-1">
-            <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
-              <span className="font-semibold">{KIND_LABEL[t.kind]}</span>
-              <span className="text-muted">{t.halfDay && t.days <= 0.5 ? "Half day" : fmtDays(t.days)}</span>
-            </p>
-            <p className="text-xs text-muted tabular-nums">{fmtRange(t.startDate, t.endDate)}</p>
-            {(t.decidedBy || (t.status === "rejected" && t.decisionNote)) && <Decision t={t} />}
-            {t.documents && t.status === "approved" && (
-              <div className="pt-0.5">
-                <SickNotes timeOffId={t.id} documents={t.documents} canEdit />
+    <div>
+      <div className={`hidden border-b border-border px-5 py-2 text-xs font-medium text-muted ${COLUMNS}`} aria-hidden>
+        <span>Request</span>
+        <span>{hasSick ? "Sick note" : ""}</span>
+        <span>Decided by</span>
+        <span>Reason</span>
+        <span className="text-right">Status</span>
+      </div>
+      <ul className="divide-y divide-border">
+        {items.map((t) => (
+          <li
+            key={t.id}
+            className={`space-y-2 px-5 py-3.5 text-xs transition-opacity has-data-pending:opacity-60 md:space-y-0 ${COLUMNS} ${t.status === "cancelled" ? "opacity-60" : ""}`}
+          >
+            <div className="flex min-w-0 items-center gap-4">
+              <DateLeaf t={t} />
+              <div className="min-w-0 space-y-1">
+                <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
+                  <span className="font-semibold">{KIND_LABEL[t.kind]}</span>
+                  <span className="text-muted">{t.halfDay && t.days <= 0.5 ? "Half day" : fmtDays(t.days)}</span>
+                </p>
+                <p className="text-muted tabular-nums">{fmtRange(t.startDate, t.endDate)}</p>
               </div>
-            )}
-          </div>
-          <div className="flex shrink-0 flex-col items-end gap-2">
-            <RequestStatus kind={t.kind} status={t.status} />
-            {decideFor && t.status === "pending" && <DecideButtons id={t.id} name={decideFor} />}
-          </div>
-        </li>
-      ))}
-    </ul>
+            </div>
+            <div className={`min-w-0 ${t.documents && t.status === "approved" ? "" : "max-md:hidden"}`}>
+              {t.documents && t.status === "approved" ? <SickNotes timeOffId={t.id} documents={t.documents} canEdit /> : none}
+            </div>
+            <div className={`min-w-0 ${t.decidedBy ? "" : "max-md:hidden"}`}>
+              <CellLabel>Decided by</CellLabel>
+              {t.decidedBy ? <span className="font-medium">{t.decidedBy}</span> : none}
+            </div>
+            <div className={`min-w-0 break-words ${t.status === "rejected" && t.decisionNote ? "" : "max-md:hidden"}`}>
+              <CellLabel>Reason</CellLabel>
+              {t.status === "rejected" && t.decisionNote ? t.decisionNote : none}
+            </div>
+            <div className="flex md:justify-end">
+              {/* A waiting request the viewer can decide shows only its buttons; they say what it waits for. */}
+              {decideFor && t.status === "pending" ? (
+                <DecideButtons id={t.id} name={decideFor} />
+              ) : (
+                <RequestStatus kind={t.kind} status={t.status} />
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

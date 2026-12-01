@@ -482,8 +482,9 @@ export function DecideButtons({ id, name }: { id: number; name: string }) {
   }
   return (
     <span className="flex items-center gap-1.5">
-      <Button size="small" severity="secondary" outlined label="Reject" onClick={() => setRejecting(true)} />
-      <Button size="small" icon="pi pi-check" label="Approve" onClick={() => decide(true)} />
+      {/* Both the same width, so the buttons line up from row to row. */}
+      <Button size="small" severity="secondary" outlined icon="pi pi-times" label="Reject" className="w-28 justify-center" onClick={() => setRejecting(true)} />
+      <Button size="small" icon="pi pi-check" label="Approve" className="w-28 justify-center" onClick={() => decide(true)} />
       {rejecting && (
         <Modal title={`Reject ${name}'s request`} onClose={() => setRejecting(false)}>
           <label className="flex flex-col gap-1 text-xs font-medium text-muted">
