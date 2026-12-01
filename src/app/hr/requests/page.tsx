@@ -23,7 +23,7 @@ import { filterCounts, matchesFilter, STATUS_FILTERS, StatusFilter, type StatusF
  * The time-off list shows one status at a time; Active (approved, and recorded sick leave) unless asked. Waiting
  * requests have their own list at the top, so there is no Waiting filter here.
  */
-const FILTER_KEYS = ["active", "rejected", "withdrawn", "all"] as const satisfies readonly StatusFilterKey[];
+const FILTER_KEYS = ["active", "rejected", "all"] as const satisfies readonly StatusFilterKey[];
 const filterHref = (k: StatusFilterKey) => (k === "active" ? "/hr/requests" : `/hr/requests?show=${k}`);
 
 /**

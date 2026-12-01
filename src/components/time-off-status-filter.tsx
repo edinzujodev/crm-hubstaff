@@ -6,7 +6,6 @@ export const STATUS_FILTERS = [
   { key: "waiting", label: "Waiting", statuses: ["pending"] },
   { key: "active", label: "Active", statuses: ["approved"] },
   { key: "rejected", label: "Rejected", statuses: ["rejected"] },
-  { key: "withdrawn", label: "Withdrawn", statuses: ["cancelled"] },
   { key: "all", label: "All", statuses: ["pending", "approved", "rejected", "cancelled"] },
 ] as const satisfies readonly { key: string; label: string; statuses: readonly TimeOffStatus[] }[];
 

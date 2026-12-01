@@ -36,7 +36,7 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 /** The filters on a person's requests: the ones on HR → Requests, plus Waiting (they can be decided here). All unless asked. */
-const FILTER_KEYS = ["waiting", "active", "rejected", "withdrawn", "all"] as const satisfies readonly StatusFilterKey[];
+const FILTER_KEYS = ["waiting", "active", "rejected", "all"] as const satisfies readonly StatusFilterKey[];
 
 /** A person page link that keeps the year and the status filter (each left out when it is the default). */
 function personHref(id: number, year: number | null, show: StatusFilterKey) {
@@ -200,11 +200,12 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
   }));
   const yearColumns: StackColumn[] = byYear.map(({ year: y, v }) => ({ key: String(y), label: String(y), values: v, context: String(y) }));
 
+  // Waiting requests show whatever year they fall in, so none is missed; the other filters keep to the year shown.
   const yearRequests = history.filter((t) => t.startDate <= yearEnd && t.endDate >= yearStart);
-  const requestCounts = filterCounts(FILTER_KEYS, yearRequests);
+  const pending = history.filter((t) => t.status === "pending");
+  const requestCounts = { ...filterCounts(FILTER_KEYS, yearRequests), waiting: pending.length };
   const showLabel = STATUS_FILTERS.find((f) => f.key === show)!.label.toLowerCase();
-  const requests: LeaveRequest[] = yearRequests
-    .filter((t) => matchesFilter(show, t.status))
+  const requests: LeaveRequest[] = (show === "waiting" ? pending : yearRequests.filter((t) => matchesFilter(show, t.status)))
     .map((t) => ({
       id: t.id,
       kind: t.kind,
@@ -349,15 +350,15 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
       </section>
 
       <section id="requests" className="card scroll-mt-4 overflow-hidden p-5 pb-0">
-        {/* The title, then the status filters on the left, under one line across the card. */}
-        <div className="-mx-5 space-y-3 border-b border-border px-5 pb-4">
-          <h2 className="font-semibold">Requests in {year}</h2>
+        {/* The title on the left, the status filters on the right, over one line across the card. */}
+        <div className="-mx-5 flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 pb-4">
+          <h2 className="font-semibold">{show === "waiting" ? "Waiting requests" : `Requests in ${year}`}</h2>
           <StatusFilter keys={FILTER_KEYS} active={show} counts={requestCounts} href={(k) => personHref(id, year, k)} />
         </div>
         <div className="-mx-5">
           <LeaveRequests
             items={requests}
-            empty={show === "all" ? `${person.name} has no time off in ${year}.` : `Nothing ${showLabel} in ${year}.`}
+            empty={show === "all" ? `${person.name} has no time off in ${year}.` : show === "waiting" ? "Nothing waiting for approval." : `Nothing ${showLabel} in ${year}.`}
             decideFor={decides ? person.name : undefined}
           />
         </div>
