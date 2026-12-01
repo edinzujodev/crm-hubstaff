@@ -200,12 +200,12 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
   }));
   const yearColumns: StackColumn[] = byYear.map(({ year: y, v }) => ({ key: String(y), label: String(y), values: v, context: String(y) }));
 
-  // Waiting requests show whatever year they fall in, so none is missed; the other filters keep to the year shown.
-  const yearRequests = history.filter((t) => t.startDate <= yearEnd && t.endDate >= yearStart);
-  const pending = history.filter((t) => t.status === "pending");
-  const requestCounts = { ...filterCounts(FILTER_KEYS, yearRequests), waiting: pending.length };
+  // The year's requests, plus every request still waiting for approval whatever year it falls in, so none is missed.
+  const yearRequests = history.filter((t) => t.status === "pending" || (t.startDate <= yearEnd && t.endDate >= yearStart));
+  const requestCounts = filterCounts(FILTER_KEYS, yearRequests);
   const showLabel = STATUS_FILTERS.find((f) => f.key === show)!.label.toLowerCase();
-  const requests: LeaveRequest[] = (show === "waiting" ? pending : yearRequests.filter((t) => matchesFilter(show, t.status)))
+  const requests: LeaveRequest[] = yearRequests
+    .filter((t) => matchesFilter(show, t.status))
     .map((t) => ({
       id: t.id,
       kind: t.kind,
