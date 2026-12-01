@@ -166,47 +166,6 @@ export async function removeMyPhoto(): Promise<Result> {
   });
 }
 
-const MAX_CODE_TRIES = 5;
-
-/**
- * Second step of signing in: the code from the authenticator app. Five wrong codes end the pending session, so
- * the person has to go through Google again.
- */
-export async function verifySignInCode(_prev: unknown, formData: FormData): Promise<{ error: string } | null> {
-  const pending = await pendingSession();
-  if (!pending) redirect("/login");
-  const { session, user } = pending;
-  const step = user.totpSecret && user.totpEnabledAt ? verifyTotp(user.totpSecret, String(formData.get("code") ?? ""), user.totpLastStep) : null;
-  if (step === null) {
-    const failures = await countFailedCode(session.id);
-    if (failures >= MAX_CODE_TRIES) {
-      await logActivity({ action: "auth.too_many_codes", type: "user", id: user.id, label: user.name, actorId: user.id });
-      await destroySession();
-      redirect("/login?error=too_many_codes");
-    }
-    const left = MAX_CODE_TRIES - failures;
-    return { error: `That code isn't right. Check the app and try again (${left} ${left === 1 ? "try" : "tries"} left).` };
-  }
-  await db.update(schema.users).set({ totpLastStep: step }).where(eq(schema.users.id, user.id));
-  await completePendingSession();
-  await logActivity({ action: "auth.sign_in", type: "user", id: user.id, label: user.name, actorId: user.id });
-  redirect("/dashboard");
-}
-
-/** Onboarding step 1: the first code from the app proves it was set up right, and turns two-step verification on. */
-export async function confirmTotpSetup(_prev: unknown, formData: FormData): Promise<Result> {
-  return run(async () => {
-    const auth = await requireAuth();
-    const user = await db.query.users.findFirst({ where: eq(schema.users.id, auth.user.id) });
-    if (!user?.totpSecret) throw new Error("Reload the page to get a new QR code.");
-    if (user.totpEnabledAt) return undefined;
-    const step = verifyTotp(user.totpSecret, String(formData.get("code") ?? ""), null);
-    if (step === null) throw new Error("That code isn't right. Type the 6 digits the app shows now; they change every 30 seconds.");
-    await db.update(schema.users).set({ totpEnabledAt: new Date(), totpLastStep: step }).where(eq(schema.users.id, user.id));
-    return undefined;
-  });
-}
-
 /** Onboarding step 2: about you. */
 export async function saveOnboardingAbout(_prev: unknown, formData: FormData): Promise<Result> {
   return run(async () => {
@@ -235,23 +194,6 @@ export async function finishOnboarding(_prev: unknown, formData: FormData): Prom
       .update(schema.users)
       .set({ ...input, onboardedAt: auth.user.onboardedAt ?? new Date() })
       .where(eq(schema.users.id, auth.user.id));
-    return undefined;
-  });
-}
-
-/**
- * A super admin turns off someone's two-step verification, e.g. after a lost phone. Their sessions end; at the
- * next sign-in they set up the app again.
- */
-export async function resetTwoFactor(userId: number): Promise<Result> {
-  return run(async () => {
-    await requireRole("super_admin");
-    await db
-      .update(schema.users)
-      .set({ totpSecret: null, totpEnabledAt: null, totpLastStep: null })
-      .where(eq(schema.users.id, userId));
-    await db.delete(schema.authSessions).where(eq(schema.authSessions.userId, userId));
-    await logActivity({ action: "user.reset_two_step", type: "user", id: userId });
     return undefined;
   });
 }

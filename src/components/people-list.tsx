@@ -146,53 +146,6 @@ function PersonMenu({
   );
 }
 
-/** Two-step status, with a reset for a lost phone: they set up the app again at their next sign-in. */
-function TwoFactorCell({ person }: { person: Person }) {
-  const [pending, setPending] = useState(false);
-  const [ask, confirmModal] = useConfirm();
-  if (!person.twoFactor)
-    return <span className="text-xs text-muted">Not set up</span>;
-  return (
-    <span className="flex items-center gap-2">
-      <span className="flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-        <i className="pi pi-shield text-xs" aria-hidden /> On
-      </span>
-      <Button
-        type="button"
-        size="small"
-        severity="secondary"
-        text
-        disabled={pending}
-        title="For a lost or new phone: signs them out; they set up the app again at their next sign-in"
-        onClick={async () => {
-          const sure = await ask({
-            title: `Reset two-step verification for ${person.name}?`,
-            message:
-              "They are signed out and set up their authenticator app again at their next sign-in.",
-            confirmLabel: "Reset",
-          });
-          if (!sure) return;
-          setPending(true);
-          const r = await resetTwoFactor(person.id);
-          setPending(false);
-          notify(
-            r.ok
-              ? { message: `Two-step verification reset for ${person.name}` }
-              : {
-                  message: "Couldn't reset it",
-                  detail: r.error,
-                  tone: "error",
-                },
-          );
-        }}
-      >
-        Reset
-      </Button>
-      {confirmModal}
-    </span>
-  );
-}
-
 type Team = { id: number; name: string };
 
 /** Everyone the viewer manages, with search and filters. The pencil edits a person in a popup: a super admin everything, a team lead the details of their team's people. */
