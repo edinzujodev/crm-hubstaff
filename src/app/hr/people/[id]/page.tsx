@@ -14,7 +14,6 @@ import { Crumb } from "@/components/crumb";
 import { EditPersonButton } from "@/components/edit-person-button";
 import { LeaveRequests, type LeaveRequest } from "@/components/leave-requests";
 import { DetailSkeleton } from "@/components/page-skeleton";
-import { SectionHead } from "@/components/section-head";
 import { KindBadge } from "@/components/time-off";
 import { filterCounts, matchesFilter, STATUS_FILTERS, StatusFilter, type StatusFilterKey } from "@/components/time-off-status-filter";
 import { pageGuard } from "@/lib/auth";
@@ -350,17 +349,11 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
       </section>
 
       <section id="requests" className="card scroll-mt-4 overflow-hidden p-5 pb-0">
-        <SectionHead
-          title={`Requests in ${year}`}
-          sub={decides ? "Approve or reject waiting ones here; change them on Requests" : "To change one, go to Requests"}
-        >
-          <div className="flex flex-wrap items-center gap-3">
-            <StatusFilter keys={FILTER_KEYS} active={show} counts={requestCounts} href={(k) => personHref(id, year, k)} />
-            <Link href="/hr/requests" className="text-sm text-muted hover:text-foreground hover:underline">
-              Open Requests
-            </Link>
-          </div>
-        </SectionHead>
+        {/* The title, then the status filters on the left, under one line across the card. */}
+        <div className="-mx-5 space-y-3 border-b border-border px-5 pb-4">
+          <h2 className="font-semibold">Requests in {year}</h2>
+          <StatusFilter keys={FILTER_KEYS} active={show} counts={requestCounts} href={(k) => personHref(id, year, k)} />
+        </div>
         <div className="-mx-5">
           <LeaveRequests
             items={requests}

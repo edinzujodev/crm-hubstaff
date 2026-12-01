@@ -36,7 +36,7 @@ export function StatusFilter({
   const tab = (on: boolean) =>
     `flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium ${on ? "bg-foreground text-background" : "text-muted hover:text-foreground"}`;
   return (
-    <nav className="flex flex-wrap items-center gap-0.5 rounded-lg border border-border p-0.5" aria-label="Show time off">
+    <nav className="flex w-fit flex-wrap items-center gap-0.5 rounded-lg border border-border p-0.5" aria-label="Show time off">
       {STATUS_FILTERS.filter((f) => keys.includes(f.key)).map((f) => (
         <Link
           key={f.key}
