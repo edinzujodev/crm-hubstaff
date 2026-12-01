@@ -31,7 +31,7 @@ async function TimeOffContent() {
     // For the request form: it counts working days and shows holidays and blocked days in the picker.
     daysOffBetween(yearStart, ymd(year + 1, 12, 31)),
     blockedBetween(today, ymd(year + 1, 12, 31)),
-    // A worker sees their team's calendar in the form, and can't pick days the team is full on.
+    // Their team's calendar in the form (a worker can't pick days the team is full on).
     teamOffFor(auth, today, ymd(year + 1, 12, 31)),
   ]);
   // Public holidays inside the history (and this year, for the tiles) don't count as days taken.

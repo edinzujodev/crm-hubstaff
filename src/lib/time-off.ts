@@ -22,13 +22,13 @@ export const canManagePerson = (a: Auth, person: { id: number; teamId: number | 
   person.id === a.user.id || canDecide(a, person);
 
 /**
- * For a worker's request form: their team's time off from `from` to `to` (everyone else's, approved or waiting),
- * shown only as "off", never the kind. Undefined for leaders and super admins (they may go past the limit) and for
- * people without a team.
+ * For the request form: the person's team's time off from `from` to `to` (everyone else's, approved or waiting),
+ * shown only as "off", never the kind. Everyone with a team sees it; team leads and super admins may still go past the
+ * team's limit. Undefined for people without a team.
  */
 export async function teamOffFor(auth: Auth, from: string, to: string): Promise<TeamOff | undefined> {
   const teamId = auth.user.teamId;
-  if (auth.role !== "worker" || teamId === null) return undefined;
+  if (teamId === null) return undefined;
   const [team, [{ size }], off] = await Promise.all([
     db.query.teams.findFirst({ where: eq(schema.teams.id, teamId), columns: { name: true, maxOff: true } }),
     db.select({ size: count() }).from(schema.users).where(eq(schema.users.teamId, teamId)),

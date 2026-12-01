@@ -84,7 +84,7 @@ type FormProps = {
   blocked?: BlockedSpan[];
   /** Change this time off instead of adding new time off. */
   editing?: TimeOffEdit;
-  /** A worker's team: shown as a calendar, and days it is full on can't be picked. */
+  /** The person's team: shown as a calendar. A worker can't pick days it is full on; a lead or super admin is warned. */
   team?: TeamOff;
   /** Today in the company's time zone (for the team calendar). */
   today?: string;
@@ -173,10 +173,13 @@ export function TimeOffForm({
   const instant = !needsApproval(kind) || !forMe || selfApproves || ownApproved;
   const blocks = blockable(kind) ? blocked : [];
   const clash = startDate && end >= startDate ? blockedClash({ startDate, endDate: end }, blocks) : undefined;
-  // The team's limit (workers only: leaders and super admins are warned by the server and may go past it).
+  // The team's limit, only for the person's own time off. Workers can't go past it; team leads and super admins (whose
+  // own time off is approved straight away) are warned and may save it anyway.
   const offByDay = useMemo(() => (team ? teamOffByDay(team, offSet) : new Map<string, string[]>()), [team, offSet]);
-  const limited = !!team && team.max !== null && blockable(kind);
-  const fullDays = limited ? [...offByDay].filter(([, names]) => names.length >= team!.max!).map(([d]) => d) : [];
+  const showTeam = !!team && forMe;
+  const mayExceed = !!selfApproves;
+  const limited = showTeam && team!.max !== null && blockable(kind);
+  const fullDays = limited && !mayExceed ? [...offByDay].filter(([, names]) => names.length >= team!.max!).map(([d]) => d) : [];
   const teamClash =
     limited && startDate && end >= startDate
       ? eachDay(startDate, end)
@@ -184,7 +187,7 @@ export function TimeOffForm({
           .map((d) => ({ day: d, names: offByDay.get(d) ?? [] }))
           .find((x) => x.names.length >= team!.max!)
       : undefined;
-  const refused = (!!clash && !selfApproves) || !!teamClash;
+  const refused = (!!clash && !selfApproves) || (!!teamClash && !mayExceed);
   const blockedDays = [...(selfApproves ? [] : blocks.flatMap((b) => eachDay(b.startDate, b.endDate))), ...fullDays];
   // A first day after the last day moves the last day along with it.
   const changeStart = (d: string) => {
@@ -264,13 +267,14 @@ export function TimeOffForm({
           <DateInput name="endDate" value={end} min={startDate || undefined} onChange={(e) => changeEnd(e.target.value)} disabledDays={blockedDays} marks={marks} className="w-full" />
         </label>
       </div>
-      {team && (
+      {showTeam && (
         <TeamOffCalendar
-          team={team}
+          team={team!}
           offByDay={offByDay}
           daysOff={offSet}
           blocked={blocks}
           canPickBlocked={selfApproves}
+          canPickFull={mayExceed}
           today={today}
           start={startDate}
           end={endDate}
@@ -278,10 +282,13 @@ export function TimeOffForm({
         />
       )}
       {teamClash && (
-        <p role="alert" className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">
+        <p
+          role="alert"
+          className={`rounded-lg px-3 py-2 text-sm ${mayExceed ? "bg-amber-500/10 text-amber-800 dark:text-amber-300" : "bg-red-500/10 text-red-700 dark:text-red-300"}`}
+        >
           <i className="pi pi-users mr-1.5 text-xs" aria-hidden />
           {team!.name} allows {team!.max} of {team!.size} people off at the same time, and {fmtShortDay(teamClash.day)} already has{" "}
-          {teamClash.names.length} ({teamClash.names.join(", ")}) off or waiting for approval. Pick other days.
+          {teamClash.names.length} ({teamClash.names.join(", ")}) off or waiting for approval. {mayExceed ? "You can still save it." : "Pick other days."}
         </p>
       )}
       {/* Always there (only usable for a single day), so the form doesn't change height when dates are picked. */}

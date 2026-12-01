@@ -17,6 +17,7 @@ export function TeamOffCalendar({
   daysOff,
   blocked,
   canPickBlocked = false,
+  canPickFull = false,
   today,
   start,
   end,
@@ -29,6 +30,8 @@ export function TeamOffCalendar({
   blocked: BlockedSpan[];
   /** A super admin can still pick blocked days. */
   canPickBlocked?: boolean;
+  /** Team leads and super admins can still pick days the team is full on (they are warned). */
+  canPickFull?: boolean;
   today: string;
   start: string;
   end: string;
@@ -79,7 +82,7 @@ export function TeamOffCalendar({
           const past = d < today;
           const isFull = full(d);
           const block = blocked.find((b) => b.startDate <= d && b.endDate >= d);
-          const disabled = past || holiday || isFull || other || (!!block && !canPickBlocked);
+          const disabled = past || holiday || (isFull && !canPickFull) || other || (!!block && !canPickBlocked);
           const title = holiday
             ? `${fmtShortDay(d)} · public holiday`
             : block

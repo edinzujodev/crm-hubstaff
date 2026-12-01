@@ -336,7 +336,7 @@ export async function HrMyLeaveWidget({ auth, raw }: { auth: Auth; raw: unknown 
     blockedBetween(now, ymd(year + 1, 12, 31)),
     cfg.view === "calendar" ? holidaysBetween(from, to) : Promise.resolve([]),
     cfg.view === "calendar" ? blockedBetween(from, to) : Promise.resolve([]),
-    // For the request form: a worker sees their team's calendar.
+    // For the request form: their team's calendar.
     teamOffFor(auth, now, ymd(year + 1, 12, 31)),
   ]);
   const total = b.allowance + b.carriedOver - b.expired;
