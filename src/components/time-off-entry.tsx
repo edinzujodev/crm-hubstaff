@@ -5,20 +5,15 @@ import {
   useCallback,
   useContext,
   useState,
-  useTransition,
 } from "react";
 import { Button } from "@/components/ui";
 import { Modal } from "@/components/modal";
-import { useConfirm } from "@/components/confirm-modal";
-import { cancelTimeOff } from "@/app/hr/actions";
 import { fmtDays, fmtRange } from "@/lib/days";
 import { KIND_LABEL, statusLabel, type TimeOffStatus } from "@/lib/leave-days";
-import { notify } from "@/lib/toast";
 import { RowMenu, type RowMenuItem } from "@/components/row-menu";
 import { useAttachSickNote } from "@/components/sick-notes";
 import {
   TimeOffForm,
-  useWithdrawTimeOff,
   type TimeOffEdit,
   type TimeOffFormContext,
 } from "@/components/time-off";
@@ -39,15 +34,14 @@ export function TimeOffFormProvider({
   return <FormContext.Provider value={value}>{children}</FormContext.Provider>;
 }
 
-/** Time off that the viewer may change or take back. */
+/** Time off that the viewer may change. */
 export type ManagedTimeOff = TimeOffEdit & {
   status: TimeOffStatus;
   days?: number;
 };
 
 /**
- * The window for one person's time off: what it is, then Change, and Revoke (someone else's) or Withdraw (your own)
- * while it isn't over yet. Changing or revoking sends them a notification.
+ * The window for one person's time off: what it is, then Change. Changing someone else's sends them a notification.
  */
 function ManageTimeOff({
   t,
@@ -60,33 +54,7 @@ function ManageTimeOff({
 }) {
   const form = useContext(FormContext);
   const [editing, setEditing] = useState(startEditing);
-  const [busy, startTransition] = useTransition();
   const own = form?.me.id === t.userId;
-  // Time off that is already over can't be taken back.
-  const over = !!form?.today && t.endDate < form.today;
-  const [ask, confirmModal] = useConfirm();
-
-  const cancel = async () => {
-    const sure = await ask({
-      title: own ? "Withdraw your time off?" : `Withdraw ${t.name}'s ${KIND_LABEL[t.kind].toLowerCase()}?`,
-      message: `${fmtRange(t.startDate, t.endDate)} comes off the calendar${own ? "." : `, and ${t.name} gets a notification.`}`,
-      confirmLabel: "Withdraw",
-      cancelLabel: "Keep it",
-    });
-    if (!sure) return;
-    startTransition(async () => {
-      const r = await cancelTimeOff(t.id);
-      notify(
-        r.ok
-          ? {
-              message: "Time off withdrawn",
-              detail: own ? undefined : `${t.name} gets a notification.`,
-            }
-          : { message: "Couldn't withdraw it", detail: r.error, tone: "error" },
-      );
-      if (r.ok) onClose();
-    });
-  };
 
   if (editing && form) {
     return (
@@ -123,28 +91,16 @@ function ManageTimeOff({
           {own ? "" : `${t.name} is notified of any change.`}
         </span>
         <span className="flex gap-2">
-          {!over && (
-            <Button
-              type="button"
-              severity="danger"
-              outlined
-              disabled={busy}
-              label={busy ? "Withdrawing…" : "Withdraw"}
-              onClick={() => void cancel()}
-            />
-          )}
           {form && (
             <Button
               type="button"
               icon="pi pi-pencil"
-              disabled={busy}
               label="Change"
               onClick={() => setEditing(true)}
             />
           )}
         </span>
       </div>
-      {confirmModal}
     </Modal>
   );
 }
@@ -176,32 +132,22 @@ export function GridEntryButton({
 }
 
 /**
- * The ⋯ menu at the end of a time-off row on HR → Requests: Change, Withdraw (while it isn't over) and, for sick
- * leave, Attach sick note. One small button per row instead of a row of buttons.
+ * The ⋯ menu at the end of a time-off row on HR → Requests: Change and, for sick leave, Attach sick note. One small
+ * button per row instead of a row of buttons.
  */
-export function TimeOffRowMenu({ t, canWithdraw, sick }: { t: ManagedTimeOff; canWithdraw: boolean; sick: boolean }) {
+export function TimeOffRowMenu({ t, sick }: { t: ManagedTimeOff; sick: boolean }) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
-  const [gone, withdraw, confirmModal] = useWithdrawTimeOff(t.id, "other");
   const note = useAttachSickNote(t.id);
-  if (gone) {
-    return (
-      <span data-pending="" className="text-xs font-medium text-muted">
-        Withdrawn
-      </span>
-    );
-  }
   const items: RowMenuItem[] = [
     { label: "Change", icon: "pi pi-pencil", onSelect: () => setOpen(true) },
     ...(sick ? [{ label: note.busy ? "Attaching…" : "Attach sick note", icon: "pi pi-paperclip", onSelect: note.pick }] : []),
-    ...(canWithdraw ? [{ label: "Withdraw", icon: "pi pi-undo", danger: true, onSelect: () => void withdraw() }] : []),
   ];
   return (
     <>
       <RowMenu label={`Actions for ${t.name}'s ${KIND_LABEL[t.kind].toLowerCase()}`} items={items} />
       {open && <ManageTimeOff t={t} startEditing onClose={close} />}
       {note.input}
-      {confirmModal}
     </>
   );
 }

@@ -11,7 +11,6 @@ import { localDay } from "@/lib/format";
 import {
   notifySickNoteNeeded,
   notifyTimeOffAdded,
-  notifyTimeOffCancelled,
   notifyTimeOffChanged,
   notifyTimeOffDecided,
   settleSickNote,
@@ -242,33 +241,6 @@ export async function decideTimeOff(id: number, approve: boolean, note?: string,
     // Someone else decided it a moment earlier: they have told the person already.
     if (!changed.length) throw new Error("That request has already been decided.");
     await quietly(() => notifyTimeOffDecided(auth.user, person, row, approve, decisionNote));
-    return undefined;
-  });
-}
-
-/**
- * Take time off back. People withdraw their own requests, and approved time off that hasn't started yet; approvers
- * revoke anything of the people they approve for. Time off that is already over stays as it is, for everyone.
- */
-export async function cancelTimeOff(id: number): Promise<Result> {
-  return run(async () => {
-    const auth = await requireAuth();
-    const row = await db.query.timeOff.findFirst({ where: eq(schema.timeOff.id, id) });
-    if (!row) throw new Error("That time off no longer exists.");
-    if (row.status === "rejected" || row.status === "cancelled") throw new Error("It's already off the calendar.");
-    if (row.endDate < today()) throw new Error("This time off is already over, so it can't be taken back.");
-    const person = await db.query.users.findFirst({ where: eq(schema.users.id, row.userId) });
-    if (!person) throw new Error("That person no longer exists.");
-    const own = row.userId === auth.user.id;
-    const allowed =
-      canDecide(auth, person) || (own && (row.status === "pending" || row.kind === "sick" || row.startDate > today()));
-    if (!allowed) throw new Error("Time off that has already started can only be withdrawn by your team lead.");
-    await db
-      .update(schema.timeOff)
-      .set({ status: "cancelled", cancelledById: auth.user.id, cancelledAt: new Date() })
-      .where(eq(schema.timeOff.id, id));
-    await quietly(() => notifyTimeOffCancelled(auth.user, person, row));
-    await quietly(() => settleSickNote(id));
     return undefined;
   });
 }

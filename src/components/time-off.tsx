@@ -7,7 +7,7 @@ import { DateInput, type DayMark } from "@/components/date-input";
 import { Modal } from "@/components/modal";
 import { useConfirm } from "@/components/confirm-modal";
 import { TeamOffCalendar } from "@/components/team-off-calendar";
-import { cancelTimeOff, decideTimeOff, requestTimeOff, updateTimeOff } from "@/app/hr/actions";
+import { decideTimeOff, requestTimeOff, updateTimeOff } from "@/app/hr/actions";
 import { eachDay, fmtDays, fmtRange, fmtShortDay, isWeekend } from "@/lib/days";
 import {
   blockable,
@@ -418,46 +418,6 @@ export function TimeOffButton({
   );
 }
 
-/**
- * Taking time off back, optimistically: `gone` turns true on the click and stays so until the server's answer (with
- * the refreshed page) arrives. If the server refuses, it goes back to false by itself and a notice says why.
- * "own" is the person taking back their own request or time off; "other" is an approver taking back someone else's
- * (they get a notification). Both are called withdrawing. The "Are you sure?" modal comes back too, for the caller to render.
- */
-export function useWithdrawTimeOff(id: number, mode: "own" | "other", pending = false) {
-  const [gone, setGone] = useOptimistic(false);
-  const [, startTransition] = useTransition();
-  const [ask, confirmModal] = useConfirm();
-  const run = async () => {
-    const sure = await ask(
-      mode === "own"
-        ? {
-            title: pending ? "Withdraw this request?" : "Withdraw this time off?",
-            message: pending ? "It won't go to your approver any more." : "It comes off the calendar, and any days it took are given back.",
-            confirmLabel: "Withdraw",
-            cancelLabel: "Keep it",
-          }
-        : {
-            title: "Withdraw this time off?",
-            message: "It comes off the calendar, any days it took are given back, and they get a notification.",
-            confirmLabel: "Withdraw",
-            cancelLabel: "Keep it",
-          },
-    );
-    if (!sure) return;
-    startTransition(async () => {
-      setGone(true);
-      const r = await cancelTimeOff(id);
-      notify(
-        r.ok
-          ? { message: pending ? "Request withdrawn" : "Time off withdrawn" }
-          : { message: "Couldn't withdraw it", detail: r.error, tone: "error" },
-      );
-    });
-  };
-  return [gone, run, confirmModal] as const;
-}
-
 const STATUS_DOT: Record<TimeOffStatus, [string, string]> = {
   pending: ["bg-amber-500", "text-amber-700 dark:text-amber-400"],
   approved: ["bg-emerald-500", "text-emerald-700 dark:text-emerald-400"],
@@ -465,33 +425,14 @@ const STATUS_DOT: Record<TimeOffStatus, [string, string]> = {
   cancelled: ["bg-foreground/30", "text-muted"],
 };
 
-/**
- * A request's status as plain text with a coloured dot (not a button), and Withdraw next to it when it can still be
- * taken back. The status reads "Cancelled" as soon as Withdraw is confirmed.
- */
-export function RequestStatus({
-  id,
-  kind,
-  status,
-  cancellable,
-}: {
-  id: number;
-  kind: TimeOffKind;
-  status: TimeOffStatus;
-  cancellable: boolean;
-}) {
-  const [gone, withdraw, confirmModal] = useWithdrawTimeOff(id, "own", status === "pending");
-  const shown = gone ? "cancelled" : status;
-  const [dot, tone] = kind === "sick" && shown === "approved" ? ["bg-zinc-500", "text-foreground/70"] : STATUS_DOT[shown];
+/** A request's status as plain text with a coloured dot (not a button). */
+export function RequestStatus({ kind, status }: { kind: TimeOffKind; status: TimeOffStatus }) {
+  const [dot, tone] = kind === "sick" && status === "approved" ? ["bg-zinc-500", "text-foreground/70"] : STATUS_DOT[status];
   return (
-    <>
-      <span data-pending={gone ? "" : undefined} className={`inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium ${tone}`}>
-        <span className={`h-2 w-2 rounded-full ${dot}`} aria-hidden />
-        {statusLabel(kind, shown)}
-      </span>
-      {cancellable && !gone && <Button size="small" outlined severity="danger" label="Withdraw" onClick={() => void withdraw()} />}
-      {confirmModal}
-    </>
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium ${tone}`}>
+      <span className={`h-2 w-2 rounded-full ${dot}`} aria-hidden />
+      {statusLabel(kind, status)}
+    </span>
   );
 }
 

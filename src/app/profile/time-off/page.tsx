@@ -44,7 +44,7 @@ async function TimeOffContent() {
     if (t.status === "approved") taken[t.kind] += countDays(t, daysOff, yearStart, yearEnd);
   }
   // Who approved, rejected or revoked each request. Not shown when it was the person themselves (their own time off
-  // is approved straight away for team leads and super admins; withdrawing is their own doing).
+  // is approved straight away for team leads and super admins).
   const decidedBy = (t: (typeof history)[number]) => (t.status === "cancelled" ? t.cancelledById : t.decidedById);
   const deciderIds = [...new Set(history.map(decidedBy).filter((id): id is number => id !== null && id !== me.id))];
   const deciders = new Map(
@@ -67,11 +67,6 @@ async function TimeOffContent() {
     decisionNote: t.decisionNote,
     decidedBy: deciders.get(decidedBy(t) ?? -1) ?? null,
     documents: t.kind === "sick" ? (documents.get(t.id) ?? []) : undefined,
-    // Requests still waiting, and time off that hasn't started yet (sick leave: that isn't over), can be withdrawn.
-    // Nothing that is already over.
-    cancellable:
-      t.endDate >= today &&
-      (t.status === "pending" || (t.status === "approved" && (t.startDate > today || t.kind === "sick"))),
   }));
 
   return (

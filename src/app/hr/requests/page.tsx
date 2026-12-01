@@ -173,12 +173,7 @@ async function RequestsContent({ show }: { show: Promise<string | undefined> }) 
             ],
             actions:
               t.status === "approved" && canDecide(auth, byId.get(t.userId) ?? { id: t.userId, teamId: null }) ? (
-                <TimeOffRowMenu
-                  t={{ ...t, name: name.get(t.userId) ?? "" }}
-                  // Time off that is already over can't be taken back.
-                  canWithdraw={t.endDate >= today}
-                  sick={t.kind === "sick"}
-                />
+                <TimeOffRowMenu t={{ ...t, name: name.get(t.userId) ?? "" }} sick={t.kind === "sick"} />
               ) : undefined,
           }))}
         />

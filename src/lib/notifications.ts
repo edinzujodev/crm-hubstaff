@@ -153,29 +153,6 @@ export async function notifyTimeOffDecided(actor: { id: number; name: string }, 
   });
 }
 
-/** After time off is withdrawn, by the person or by someone who approves for them. */
-export async function notifyTimeOffCancelled(actor: { id: number; name: string }, person: Person, r: Request) {
-  await settleRequest(r.id);
-  if (actor.id === person.id) {
-    await send(await approversFor(person), {
-      kind: "time_off_cancelled",
-      title: `${person.name} withdrew their ${KIND_LABEL[r.kind].toLowerCase()}`,
-      body: fmtRange(r.startDate, r.endDate),
-      href: VACATIONS,
-      actorId: actor.id,
-      timeOffId: r.id,
-    });
-  } else {
-    await send([person.id], {
-      kind: "time_off_cancelled",
-      title: `${firstName(actor.name)} withdrew your ${what(r)}`,
-      href: MY_TIME_OFF,
-      actorId: actor.id,
-      timeOffId: r.id,
-    });
-  }
-}
-
 /** After someone who approves for the person changed the kind, dates or note of their time off. */
 export async function notifyTimeOffChanged(actor: { id: number; name: string }, person: Person, before: Request, after: Request) {
   const moved = before.kind !== after.kind || before.startDate !== after.startDate || before.endDate !== after.endDate || before.halfDay !== after.halfDay;

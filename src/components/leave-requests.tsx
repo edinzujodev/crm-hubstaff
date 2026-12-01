@@ -16,7 +16,6 @@ export type LeaveRequest = {
   decisionNote: string | null;
   /** Who approved, rejected or withdrew it (null: nobody else, e.g. sick leave or the person's own entry). */
   decidedBy: string | null;
-  cancellable: boolean;
   /** Sick leave only: the files attached to it (a sick note). */
   documents?: TimeOffDocument[];
 };
@@ -72,7 +71,7 @@ function Decision({ t }: { t: LeaveRequest }) {
 
 /**
  * Time off, newest first. Each request reads as one line: a calendar leaf with the dates, the kind and how long, the
- * exact dates, and the status (and Withdraw) on the right; who decided and the sick note under it.
+ * exact dates, and the status on the right; who decided and the sick note under it.
  */
 export function LeaveRequests({
   items,
@@ -109,7 +108,7 @@ export function LeaveRequests({
             )}
           </div>
           <div className="flex shrink-0 flex-col items-end gap-2">
-            <RequestStatus id={t.id} kind={t.kind} status={t.status} cancellable={t.cancellable} />
+            <RequestStatus kind={t.kind} status={t.status} />
             {decideFor && t.status === "pending" && <DecideButtons id={t.id} name={decideFor} />}
           </div>
         </li>

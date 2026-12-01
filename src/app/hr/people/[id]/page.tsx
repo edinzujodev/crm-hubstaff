@@ -217,8 +217,6 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
       decisionNote: t.decisionNote,
       decidedBy: decidedBy(t) !== null && decidedBy(t) !== id ? (names.get(decidedBy(t)!) ?? null) : null,
       documents: t.kind === "sick" ? (documents.get(t.id) ?? []) : undefined,
-      // Changing and withdrawing are on HR → Requests.
-      cancellable: false,
     }));
 
   // A team lead looks at their own page too, but can't decide their own requests.
@@ -354,7 +352,7 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
       <section id="requests" className="card scroll-mt-4 overflow-hidden p-5 pb-0">
         <SectionHead
           title={`Requests in ${year}`}
-          sub={decides ? "Approve or reject waiting ones here; change or withdraw on Requests" : "To change or withdraw one, go to Requests"}
+          sub={decides ? "Approve or reject waiting ones here; change them on Requests" : "To change one, go to Requests"}
         >
           <div className="flex flex-wrap items-center gap-3">
             <StatusFilter keys={FILTER_KEYS} active={show} counts={requestCounts} href={(k) => personHref(id, year, k)} />
