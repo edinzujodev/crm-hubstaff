@@ -1,9 +1,9 @@
-import { and, count, eq, gte, inArray, lte, ne } from "drizzle-orm";
+import { and, count, eq, gte, inArray, isNotNull, lte, ne } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { Auth } from "@/lib/auth";
 import { ymd } from "@/lib/days";
 import { daysOffBetween } from "@/lib/holidays";
-import { countDays, workingDays, type TeamOff } from "@/lib/leave-days";
+import { countDays, leadOverlap, workingDays, type LeadOff, type TeamOff } from "@/lib/leave-days";
 
 export * from "@/lib/leave-days";
 
@@ -29,7 +29,7 @@ export const canManagePerson = (a: Auth, person: { id: number; teamId: number | 
 export async function teamOffFor(auth: Auth, from: string, to: string): Promise<TeamOff | undefined> {
   const teamId = auth.user.teamId;
   if (teamId === null) return undefined;
-  const [team, [{ size }], off] = await Promise.all([
+  const [team, [{ size }], off, leads] = await Promise.all([
     db.query.teams.findFirst({ where: eq(schema.teams.id, teamId), columns: { name: true, maxOff: true } }),
     db.select({ size: count() }).from(schema.users).where(eq(schema.users.teamId, teamId)),
     db
@@ -45,9 +45,55 @@ export async function teamOffFor(auth: Auth, from: string, to: string): Promise<
           gte(schema.timeOff.endDate, from),
         ),
       ),
+    auth.ledTeam ? leadsOnVacation(auth.user.id, from, to, true) : Promise.resolve(undefined),
   ]);
   if (!team) return undefined;
-  return { name: team.name, max: team.maxOff, size, off: off.map((o) => ({ name: o.name, startDate: o.startDate, endDate: o.endDate, pending: o.status === "pending" })) };
+  return {
+    name: team.name,
+    max: team.maxOff,
+    size,
+    off: off.map((o) => ({ name: o.name, startDate: o.startDate, endDate: o.endDate, pending: o.status === "pending" })),
+    canExceed: auth.role !== "worker",
+    leads,
+  };
+}
+
+/** Whether this person leads a team. */
+export async function isTeamLead(userId: number) {
+  return !!(await db.query.teams.findFirst({ where: eq(schema.teams.leaderId, userId), columns: { id: true } }));
+}
+
+/** The vacation of every team lead but `exceptId` from `from` to `to`: approved, and with `withPending` waiting too. */
+export async function leadsOnVacation(exceptId: number, from: string, to: string, withPending: boolean): Promise<LeadOff[]> {
+  const rows = await db
+    .select({ name: schema.users.name, startDate: schema.timeOff.startDate, endDate: schema.timeOff.endDate, status: schema.timeOff.status })
+    .from(schema.timeOff)
+    .innerJoin(schema.users, eq(schema.users.id, schema.timeOff.userId))
+    .where(
+      and(
+        eq(schema.timeOff.kind, "vacation"),
+        inArray(schema.timeOff.status, withPending ? ["approved", "pending"] : ["approved"]),
+        ne(schema.timeOff.userId, exceptId),
+        inArray(schema.timeOff.userId, db.select({ id: schema.teams.leaderId }).from(schema.teams).where(isNotNull(schema.teams.leaderId))),
+        lte(schema.timeOff.startDate, to),
+        gte(schema.timeOff.endDate, from),
+      ),
+    );
+  return rows.map((r) => ({ name: r.name, startDate: r.startDate, endDate: r.endDate, pending: r.status === "pending" }));
+}
+
+/**
+ * For a team lead's vacation: another team lead already on vacation (or, with `withPending`, asking for it) on one of
+ * its working days. Null when the person leads no team, it isn't vacation, or nobody clashes.
+ */
+export async function leadClash(
+  person: { id: number },
+  t: { kind: string; startDate: string; endDate: string },
+  withPending: boolean,
+): Promise<LeadOff | null> {
+  if (t.kind !== "vacation" || !(await isTeamLead(person.id))) return null;
+  const [others, daysOff] = await Promise.all([leadsOnVacation(person.id, t.startDate, t.endDate, withPending), daysOffBetween(t.startDate, t.endDate)]);
+  return leadOverlap(others, t, new Set(daysOff)) ?? null;
 }
 
 export type TeamLimitClash = { day: string; off: string[]; max: number; size: number; team: string };

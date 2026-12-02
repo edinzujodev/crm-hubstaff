@@ -20,6 +20,8 @@ import {
   statusLabel,
   type TeamOff,
   teamOffByDay,
+  leadClashText,
+  leadOverlap,
   TIME_OFF_KINDS,
   type TimeOffKind,
   type TimeOffStatus,
@@ -139,7 +141,7 @@ export function TimeOffForm({
     const added = () =>
       notify({
         message: state.data.status === "pending" ? "Request sent" : "Added to the calendar",
-        detail: state.data.status === "pending" ? "You'll see it here once it's approved." : undefined,
+        detail: state.data.status === "pending" ? (state.data as { notice?: string }).notice ||"You'll see it here once it's approved." : undefined,
       });
     if (!sickNote || kind !== "sick") {
       added();
@@ -170,14 +172,14 @@ export function TimeOffForm({
   const days = startDate && end >= startDate ? countDays({ startDate, endDate: end, halfDay: halfDay && single }, offSet) : null;
   // Changing time off: the days it already takes are in vacationLeft, so the warning would be wrong.
   const overLimit = !editing && forMe && kind === "vacation" && days !== null && days > vacationLeft;
-  const instant = !needsApproval(kind) || !forMe || selfApproves || ownApproved;
+  const instantBase = !needsApproval(kind) || !forMe || selfApproves || ownApproved;
   const blocks = blockable(kind) ? blocked : [];
   const clash = startDate && end >= startDate ? blockedClash({ startDate, endDate: end }, blocks) : undefined;
   // The team's limit, only for the person's own time off. Workers can't go past it; team leads and super admins (whose
   // own time off is approved straight away) are warned and may save it anyway.
   const offByDay = useMemo(() => (team ? teamOffByDay(team, offSet) : new Map<string, string[]>()), [team, offSet]);
   const showTeam = !!team && forMe;
-  const mayExceed = !!selfApproves;
+  const mayExceed = !!team?.canExceed;
   const limited = showTeam && team!.max !== null && blockable(kind);
   const fullDays = limited && !mayExceed ? [...offByDay].filter(([, names]) => names.length >= team!.max!).map(([d]) => d) : [];
   const teamClash =
@@ -188,6 +190,11 @@ export function TimeOffForm({
           .find((x) => x.names.length >= team!.max!)
       : undefined;
   const refused = (!!clash && !selfApproves) || (!!teamClash && !mayExceed);
+  // A team lead's vacation while another team lead is on vacation: it can still be asked for, but waits for approval
+  // (a super admin's own entry still counts straight away).
+  const otherLead =
+    showTeam && team!.leads && kind === "vacation" && startDate && end >= startDate ? leadOverlap(team!.leads, { startDate, endDate: end }, offSet) : undefined;
+  const instant = instantBase && !(otherLead && !selfApproves);
   const blockedDays = [...(selfApproves ? [] : blocks.flatMap((b) => eachDay(b.startDate, b.endDate))), ...fullDays];
   // A first day after the last day moves the last day along with it.
   const changeStart = (d: string) => {
@@ -275,6 +282,7 @@ export function TimeOffForm({
           blocked={blocks}
           canPickBlocked={selfApproves}
           canPickFull={mayExceed}
+          leads={forMe ? team!.leads : undefined}
           today={today}
           start={startDate}
           end={endDate}
@@ -289,6 +297,12 @@ export function TimeOffForm({
           <i className="pi pi-users mr-1.5 text-xs" aria-hidden />
           {team!.name} allows {team!.max} of {team!.size} people off at the same time, and {fmtShortDay(teamClash.day)} already has{" "}
           {teamClash.names.length} ({teamClash.names.join(", ")}) off or waiting for approval. {mayExceed ? "You can still save it." : "Pick other days."}
+        </p>
+      )}
+      {otherLead && (
+        <p role="alert" className="rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-800 dark:text-amber-300">
+          <i className="pi pi-user mr-1.5 text-xs" aria-hidden />
+          {leadClashText(otherLead, fmtRange)} {selfApproves ? "You can still save it." : "You can still ask; it goes for approval."}
         </p>
       )}
       {/* Always there (only usable for a single day), so the form doesn't change height when dates are picked. */}
@@ -473,7 +487,7 @@ export function DecideButtons({ id, name }: { id: number; name: string }) {
     });
   };
   const approveAnyway = async (why: string) => {
-    if (await ask({ title: "Over the team's limit", message: why, confirmLabel: "Approve anyway", tone: "primary" })) decide(true, true);
+    if (await ask({ title: "Approve anyway?", message: why, confirmLabel: "Approve anyway", tone: "primary" })) decide(true, true);
   };
   if (decided) {
     return (

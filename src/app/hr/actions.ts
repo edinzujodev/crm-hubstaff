@@ -18,7 +18,7 @@ import {
 import { blockedBetween, builtInHolidays, daysOffBetween, holidayKey, type HolidayRegion } from "@/lib/holidays";
 import { diff, logActivity } from "@/lib/activity";
 import { OverridableError, run, type Result } from "@/lib/result";
-import { balanceFor, blockable, blockedClash, canDecide, canManagePerson, countDays, KIND_LABEL, needsApproval, teamLimitClash } from "@/lib/time-off";
+import { balanceFor, blockable, blockedClash, canDecide, canManagePerson, countDays, KIND_LABEL, leadClash, leadClashText, needsApproval, teamLimitClash } from "@/lib/time-off";
 
 const today = () => localDay(new Date(), config.timeZone);
 
@@ -95,7 +95,7 @@ const timeOffInput = z
  * so does anything an approver enters for someone, and a team lead's or super admin's own time off; a worker's
  * other requests wait for approval.
  */
-export async function requestTimeOff(_prev: unknown, formData: FormData): Promise<Result<{ status: string; id: number }>> {
+export async function requestTimeOff(_prev: unknown, formData: FormData): Promise<Result<{ status: string; id: number; notice?: string }>> {
   return run(async () => {
     const auth = await requireAuth();
     const input = timeOffInput.parse(Object.fromEntries(formData));
@@ -136,8 +136,13 @@ export async function requestTimeOff(_prev: unknown, formData: FormData): Promis
       }
     }
 
+    // A team lead's vacation while another team lead is on vacation (or has asked for it) can still be asked for, but
+    // waits for approval instead of counting straight away. A super admin's entry still counts.
+    const otherLead = await leadClash(person, input, true);
     const approvedNow =
-      !needsApproval(input.kind) || (forSomeoneElse && canDecide(auth, person)) || auth.role === "super_admin" || (!forSomeoneElse && auth.role === "leader");
+      !needsApproval(input.kind) ||
+      auth.role === "super_admin" ||
+      (!otherLead && ((forSomeoneElse && canDecide(auth, person)) || (!forSomeoneElse && auth.role === "leader")));
     const [row] = await db.insert(schema.timeOff).values({
       userId: person.id,
       kind: input.kind,
@@ -151,7 +156,7 @@ export async function requestTimeOff(_prev: unknown, formData: FormData): Promis
     }).returning({ id: schema.timeOff.id });
     await quietly(() => notifyTimeOffAdded(auth.user, person, { ...input, id: row!.id }, approvedNow));
     if (input.kind === "sick") await quietly(() => notifySickNoteNeeded(auth.user, person, { ...input, id: row!.id }));
-    return { status: approvedNow ? "approved" : "pending", id: row!.id };
+    return { status: approvedNow ? "approved" : "pending", id: row!.id, notice: otherLead ? leadClashText(otherLead, fmtRange) : undefined };
   });
 }
 
@@ -174,6 +179,8 @@ export async function updateTimeOff(id: number, _prev: unknown, formData: FormDa
 
     await checkNotBlocked(auth, input);
     await checkTeamLimit(auth, person, input, { withPending: true, ignoreId: id, override: formData.get("overrideLimit") === "on" });
+    const otherLead = row.status === "approved" && formData.get("overrideLimit") !== "on" ? await leadClash(person, input, false) : null;
+    if (otherLead) throw new OverridableError(leadClashText(otherLead, fmtRange));
 
     const daysOff = await daysOffBetween(input.startDate < row.startDate ? input.startDate : row.startDate, input.endDate > row.endDate ? input.endDate : row.endDate);
     if (!countDays(input, daysOff)) throw new Error("Those dates are only weekends or public holidays, so there's nothing to take off.");
@@ -232,6 +239,8 @@ export async function decideTimeOff(id: number, approve: boolean, note?: string,
     if (approve) {
       await checkNotBlocked(auth, row);
       await checkTeamLimit(auth, person, row, { withPending: false, ignoreId: row.id, override: overrideLimit });
+      const otherLead = overrideLimit ? null : await leadClash(person, row, false);
+      if (otherLead) throw new OverridableError(leadClashText(otherLead, fmtRange));
     }
     const changed = await db
       .update(schema.timeOff)

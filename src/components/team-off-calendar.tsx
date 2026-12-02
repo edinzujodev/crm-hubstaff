@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { addDays, eachDay, fmtMonth, fmtShortDay, isWeekend, monthBounds, shiftMonth, weekday } from "@/lib/days";
-import type { BlockedSpan, TeamOff } from "@/lib/leave-days";
+import type { BlockedSpan, LeadOff, TeamOff } from "@/lib/leave-days";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 
@@ -18,6 +18,7 @@ export function TeamOffCalendar({
   blocked,
   canPickBlocked = false,
   canPickFull = false,
+  leads,
   today,
   start,
   end,
@@ -32,6 +33,8 @@ export function TeamOffCalendar({
   canPickBlocked?: boolean;
   /** Team leads and super admins can still pick days the team is full on (they are warned). */
   canPickFull?: boolean;
+  /** For a team lead: the other team leads' vacation, marked on its days (they can still be picked). */
+  leads?: LeadOff[];
   today: string;
   start: string;
   end: string;
@@ -82,14 +85,17 @@ export function TeamOffCalendar({
           const past = d < today;
           const isFull = full(d);
           const block = blocked.find((b) => b.startDate <= d && b.endDate >= d);
+          const leadsOff = (leads ?? []).filter((o) => o.startDate <= d && o.endDate >= d).map((o) => (o.pending ? `${o.name} (asked)` : o.name));
           const disabled = past || holiday || (isFull && !canPickFull) || other || (!!block && !canPickBlocked);
           const title = holiday
             ? `${fmtShortDay(d)} · public holiday`
             : block
               ? `${fmtShortDay(d)} · blocked: ${block.reason}`
-            : names.length
-              ? `${fmtShortDay(d)} · off: ${names.join(", ")}${isFull ? " · team is full" : ""}`
-              : `${fmtShortDay(d)} · nobody off`;
+            : [
+                fmtShortDay(d),
+                names.length ? `off: ${names.join(", ")}${isFull ? " · team is full" : ""}` : "nobody off",
+                ...(leadsOff.length ? [`team lead on vacation: ${leadsOff.join(", ")}`] : []),
+              ].join(" · ");
           return (
             <button
               key={d}
@@ -114,6 +120,8 @@ export function TeamOffCalendar({
                 {holiday && <span className="text-muted">★</span>}
               </span>
               {block && <i className="pi pi-ban absolute left-0.5 top-0.5 text-[8px] text-muted" aria-hidden />}
+              {/* Another team lead on vacation: an amber bar along the bottom. */}
+              {leadsOff.length > 0 && !holiday && <span aria-hidden className="absolute inset-x-1 bottom-0.5 h-0.5 rounded-full bg-amber-500" />}
               {/* How many others are off: a small count in the corner. */}
               {names.length > 0 && (
                 <span
@@ -133,6 +141,11 @@ export function TeamOffCalendar({
         <span className="flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-sm border border-red-300 bg-red-500/10" aria-hidden /> Team full
         </span>
+        {leads && leads.length > 0 && (
+          <span className="flex items-center gap-1.5">
+            <span className="h-0.5 w-2.5 rounded-full bg-amber-500" aria-hidden /> Team lead on vacation
+          </span>
+        )}
         {blocked.length > 0 && (
           <span className="flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-sm border border-zinc-300 bg-zinc-500/15" aria-hidden /> Blocked

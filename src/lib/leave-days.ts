@@ -53,7 +53,27 @@ export type TeamOff = {
   /** Everyone in the team, the worker included. */
   size: number;
   off: { name: string; startDate: string; endDate: string; pending: boolean }[];
+  /** Team leads and super admins may go past the team's limit (they are warned); workers can't. */
+  canExceed: boolean;
+  /** For a team lead: the other team leads' vacation (approved or waiting). Two leads can't be on vacation at once. */
+  leads?: LeadOff[];
 };
+
+/** A team lead's vacation, approved or waiting. */
+export type LeadOff = { name: string; startDate: string; endDate: string; pending: boolean };
+
+/** The first of `leads` on vacation on a working day of `t`, if any. */
+export function leadOverlap(leads: LeadOff[], t: { startDate: string; endDate: string }, daysOff: Set<string>): LeadOff | undefined {
+  return leads.find((o) => {
+    const from = o.startDate > t.startDate ? o.startDate : t.startDate;
+    const to = o.endDate < t.endDate ? o.endDate : t.endDate;
+    return from <= to && eachDay(from, to).some((d) => !isWeekend(d) && !daysOff.has(d));
+  });
+}
+
+/** Why a team lead's vacation can't simply go ahead: another lead is already off then. */
+export const leadClashText = (o: LeadOff, range: (from: string, to: string) => string) =>
+  `${o.name}, also a team lead, ${o.pending ? "has asked for" : "is already on"} vacation ${range(o.startDate, o.endDate)}. Two team leads can't be on vacation at the same time.`;
 
 /** Who of the team is off on each day, by date. Weekends and days off are left out. */
 export function teamOffByDay(team: TeamOff, daysOff: Set<string>): Map<string, string[]> {
