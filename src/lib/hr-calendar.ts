@@ -237,7 +237,7 @@ export async function awayBetween(auth: Auth, from: string, to: string, teamOnly
   const myTeams = myTeamIds(auth);
   const narrowed = teamOnly && myTeams.length > 0;
   const rows = await db
-    .select({ t: schema.timeOff, u: { id: schema.users.id, name: schema.users.name, teamId: schema.users.teamId } })
+    .select({ t: schema.timeOff, u: { id: schema.users.id, name: schema.users.name, teamId: schema.users.teamId, role: schema.users.role } })
     .from(schema.timeOff)
     .innerJoin(schema.users, eq(schema.timeOff.userId, schema.users.id))
     .where(
@@ -262,7 +262,8 @@ export async function awayBetween(auth: Auth, from: string, to: string, teamOnly
       endDate: t.endDate,
       halfDay: t.halfDay,
       status: t.status,
-      kind: full ? t.kind : "out",
+      // A super admin's time off shows what it is to everyone (vacation, sick leave...); the note stays private.
+      kind: full || u.role === "super_admin" ? t.kind : "out",
       note: full ? t.note : null,
     });
   }
