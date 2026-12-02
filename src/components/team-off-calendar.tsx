@@ -87,12 +87,12 @@ export function TeamOffCalendar({
           const block = blocked.find((b) => b.startDate <= d && b.endDate >= d);
           const leadsOff = (leads ?? []).filter((o) => o.startDate <= d && o.endDate >= d).map((o) => (o.pending ? `${o.name} (asked)` : o.name));
           const disabled = past || holiday || (isFull && !canPickFull) || other || (!!block && !canPickBlocked);
+          // Who is off shows on blocked days too.
           const title = holiday
             ? `${fmtShortDay(d)} · public holiday`
-            : block
-              ? `${fmtShortDay(d)} · blocked: ${block.reason}`
             : [
                 fmtShortDay(d),
+                ...(block ? [`blocked: ${block.reason}`] : []),
                 names.length ? `off: ${names.join(", ")}${isFull ? " · team is full" : ""}` : "nobody off",
                 ...(leadsOff.length ? [`team lead on vacation: ${leadsOff.join(", ")}`] : []),
               ].join(" · ");
@@ -101,8 +101,10 @@ export function TeamOffCalendar({
               key={d}
               type="button"
               title={title}
-              disabled={disabled}
-              onClick={() => onPick(d)}
+              // Not "disabled": some browsers then hide the tooltip with who is off.
+              aria-disabled={disabled || undefined}
+              tabIndex={disabled ? -1 : undefined}
+              onClick={() => !disabled && onPick(d)}
               className={`relative flex h-7 items-center justify-center rounded border transition-colors ${other ? "invisible" : ""} ${
                 block
                   ? `bg-zinc-500/15 text-muted ${picked(d) ? "border-primary" : "border-zinc-300 dark:border-zinc-700"}`
@@ -158,7 +160,7 @@ export function TeamOffCalendar({
           <span className="flex h-3 min-w-3 items-center justify-center rounded-full bg-foreground/15 px-0.5 text-[9px] font-semibold text-foreground/70" aria-hidden>
             1
           </span>
-          Off
+          Staff off
         </span>
       </p>
     </section>
