@@ -6,7 +6,7 @@ import { niceScale } from "@/lib/chart";
 export type StackSeries = { key: string; label: string; color: string };
 export type StackColumn = { key: string; label: string; values: Record<string, number>; context: string };
 
-const H = 220;
+const H = 170;
 const M = { top: 20, right: 8, bottom: 26, left: 32 };
 const GAP = 2;
 
