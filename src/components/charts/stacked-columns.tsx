@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
 import { niceScale } from "@/lib/chart";
 
 export type StackSeries = { key: string; label: string; color: string };
@@ -20,14 +23,14 @@ export function StackedColumns({
   columns,
   ariaLabel,
   empty,
-  width = 960,
+  width,
   showTotals = true,
 }: {
   series: StackSeries[];
   columns: StackColumn[];
   ariaLabel: string;
   empty: string;
-  /** Drawing width: about the width the chart gets on a wide screen, so its text stays the same size (480 for half a row). */
+  /** Drawing width. Left out, the chart measures the width it gets, so its height and text size stay the same on any screen. */
   width?: number;
   /** The total above every column (off for many thin columns, where the tooltip has it). */
   showTotals?: boolean;
@@ -36,6 +39,16 @@ export function StackedColumns({
   const max = Math.max(0, ...totals);
   // Only the series that appear get a legend entry, and only when there is more than one (the title names a single one).
   const shown = series.filter((s) => columns.some((c) => (c.values[s.key] ?? 0) > 0));
+  const box = useRef<HTMLDivElement>(null);
+  const [measured, setMeasured] = useState<number | null>(null);
+  useEffect(() => {
+    if (width !== undefined || !box.current) return;
+    const el = box.current;
+    const ro = new ResizeObserver(() => setMeasured(Math.round(el.clientWidth)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [width]);
+  const W = width ?? measured;
 
   return (
     <div>
@@ -50,11 +63,16 @@ export function StackedColumns({
           ))}
         </ul>
       )}
-      {max === 0 ? (
-        <p className="py-10 text-center text-sm text-muted">{empty}</p>
-      ) : (
-        <Plot series={series} columns={columns} totals={totals} max={max} ariaLabel={ariaLabel} W={width} showTotals={showTotals} />
-      )}
+      <div ref={box}>
+        {max === 0 ? (
+          <p className="py-10 text-center text-sm text-muted">{empty}</p>
+        ) : W ? (
+          <Plot series={series} columns={columns} totals={totals} max={max} ariaLabel={ariaLabel} W={W} showTotals={showTotals} />
+        ) : (
+          // Until the width is known: the same height, so nothing jumps.
+          <div style={{ height: H }} aria-hidden />
+        )}
+      </div>
     </div>
   );
 }

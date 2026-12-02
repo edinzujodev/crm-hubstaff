@@ -13,6 +13,7 @@ import { StackedColumns, type StackColumn, type StackSeries } from "@/components
 import { Crumb } from "@/components/crumb";
 import { EditPersonButton } from "@/components/edit-person-button";
 import { LeaveRequests, type LeaveRequest } from "@/components/leave-requests";
+import { PersonUpcomingCalendar, type UpcomingOff } from "@/components/person-upcoming-calendar";
 import { DetailSkeleton } from "@/components/page-skeleton";
 import { KindBadge } from "@/components/time-off";
 import { filterCounts, matchesFilter, STATUS_FILTERS, StatusFilter, type StatusFilterKey } from "@/components/time-off-status-filter";
@@ -191,6 +192,12 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
   // Off today, or else the next time off already approved.
   const now = approved.find((t) => t.startDate <= today && t.endDate >= today);
   const next = now ?? [...approved].reverse().find((t) => t.startDate > today);
+  // For the calendar next to the chart: time off from today on, approved or waiting, soonest first.
+  const upcoming: UpcomingOff[] = history
+    .filter((t) => t.endDate >= today && (t.status === "approved" || t.status === "pending"))
+    .reverse()
+    .map((t) => ({ id: t.id, kind: t.kind, startDate: t.startDate, endDate: t.endDate, halfDay: t.halfDay, pending: t.status === "pending" }));
+  const holidaysAhead = [...daysOff].filter((d) => d >= today.slice(0, 7));
 
   const monthColumns: StackColumn[] = byMonth.map((v, i) => ({
     key: String(i),
@@ -312,8 +319,9 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
         }
       />
 
-      {/* Days off by month or by year (one card, a switch). */}
-      <section className="card p-5">
+      {/* Days off by month or by year (one card, a switch), and next to it the upcoming time off as a calendar. */}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <section className="card min-w-0 p-5">
         <ChartTip>
           <ChartViews
             title="Days off"
@@ -321,7 +329,7 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
               {
                 key: "month",
                 label: "By month",
-                sub: `Approved time off and sick leave in ${year}, in working days. Hover a column for the dates.`,
+                sub: `Working days off in ${year}`,
                 chart: (
                   <StackedColumns
                     series={SERIES}
@@ -334,7 +342,7 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
               {
                 key: "year",
                 label: "By year",
-                sub: byYear.length > 1 ? `${fromYear} to ${year}, by kind, in working days` : `${year}, by kind, in working days`,
+                sub: byYear.length > 1 ? `Working days off, ${fromYear}–${year}` : `Working days off in ${year}`,
                 chart: (
                   <StackedColumns
                     series={SERIES}
@@ -348,6 +356,8 @@ async function PersonContent({ params, search }: { params: Promise<{ id: string 
           />
         </ChartTip>
       </section>
+      <PersonUpcomingCalendar items={upcoming} holidays={holidaysAhead} today={today} />
+      </div>
 
       <section id="requests" className="card scroll-mt-4 overflow-hidden p-5 pb-0">
         {/* The title on the left, the status filters on the right, over one line across the card. */}
