@@ -55,7 +55,8 @@ export function StatusBadge({ status, kind }: { status: TimeOffStatus; kind?: Ti
   );
 }
 
-export type PersonOption = { id: number; name: string };
+/** Someone time off can be entered for. `teamId` and `lead` pick the team calendar and the team-lead rule. */
+export type PersonOption = { id: number; name: string; teamId?: number | null; lead?: boolean };
 
 /** Time off being changed by someone who approves for the person. */
 export type TimeOffEdit = {
@@ -86,8 +87,10 @@ type FormProps = {
   blocked?: BlockedSpan[];
   /** Change this time off instead of adding new time off. */
   editing?: TimeOffEdit;
-  /** The person's team: shown as a calendar. A worker can't pick days it is full on; a lead or super admin is warned. */
+  /** The signed-in person's team: shown as a calendar. A worker can't pick days it is full on; a lead or super admin is warned. */
   team?: TeamOff;
+  /** For entering time off for others: the calendar of each of their teams, by team id. */
+  teams?: Record<number, TeamOff>;
   /** Today in the company's time zone (for the team calendar). */
   today?: string;
   onDone: () => void;
@@ -109,6 +112,7 @@ export function TimeOffForm({
   blocked = NO_BLOCKS,
   editing,
   team,
+  teams,
   today = "",
   onDone,
 }: FormProps) {
@@ -177,23 +181,36 @@ export function TimeOffForm({
   const clash = startDate && end >= startDate ? blockedClash({ startDate, endDate: end }, blocks) : undefined;
   // The team's limit, only for the person's own time off. Workers can't go past it; team leads and super admins (whose
   // own time off is approved straight away) are warned and may save it anyway.
-  const offByDay = useMemo(() => (team ? teamOffByDay(team, offSet) : new Map<string, string[]>()), [team, offSet]);
-  const showTeam = !!team && forMe;
-  const mayExceed = !!team?.canExceed;
-  const limited = showTeam && team!.max !== null && blockable(kind);
-  const fullDays = limited && !mayExceed ? [...offByDay].filter(([, names]) => names.length >= team!.max!).map(([d]) => d) : [];
+  // The calendar of the team of whoever the time off is for (the signed-in person, or the person picked or being
+  // changed), without that person's own time off and without the time off being changed.
+  const personId = editing ? editing.userId : Number(userId);
+  const person = personId === me.id ? me : people.find((p) => p.id === personId);
+  const editingId = editing?.id;
+  const shownTeam = useMemo(() => {
+    const base = personId === me.id && team ? team : person?.teamId != null ? teams?.[person.teamId] : undefined;
+    if (!base) return undefined;
+    // Other team leads' vacation matters only when the person leads a team too.
+    const leadRule = personId === me.id && team ? base.leads : person?.lead ? base.leads : undefined;
+    const others = <T extends { id: number; userId: number }>(list: T[]) => list.filter((o) => o.userId !== personId && o.id !== editingId);
+    return { ...base, off: others(base.off), leads: leadRule && others(leadRule) };
+  }, [personId, me.id, team, teams, person?.teamId, person?.lead, editingId]);
+  const offByDay = useMemo(() => (shownTeam ? teamOffByDay(shownTeam, offSet) : new Map<string, string[]>()), [shownTeam, offSet]);
+  const showTeam = !!shownTeam;
+  const mayExceed = !!shownTeam?.canExceed;
+  const limited = showTeam && shownTeam!.max !== null && blockable(kind);
+  const fullDays = limited && !mayExceed ? [...offByDay].filter(([, names]) => names.length >= shownTeam!.max!).map(([d]) => d) : [];
   const teamClash =
     limited && startDate && end >= startDate
       ? eachDay(startDate, end)
           .filter((d) => !isWeekend(d) && !offSet.has(d))
           .map((d) => ({ day: d, names: offByDay.get(d) ?? [] }))
-          .find((x) => x.names.length >= team!.max!)
+          .find((x) => x.names.length >= shownTeam!.max!)
       : undefined;
   const refused = (!!clash && !selfApproves) || (!!teamClash && !mayExceed);
   // A team lead's vacation while another team lead is on vacation: it can still be asked for, but waits for approval
   // (a super admin's own entry still counts straight away).
   const otherLead =
-    showTeam && team!.leads && kind === "vacation" && startDate && end >= startDate ? leadOverlap(team!.leads, { startDate, endDate: end }, offSet) : undefined;
+    showTeam && shownTeam!.leads && kind === "vacation" && startDate && end >= startDate ? leadOverlap(shownTeam!.leads, { startDate, endDate: end }, offSet) : undefined;
   const instant = instantBase && !(otherLead && !selfApproves);
   const blockedDays = [...(selfApproves ? [] : blocks.flatMap((b) => eachDay(b.startDate, b.endDate))), ...fullDays];
   // A first day after the last day moves the last day along with it.
@@ -276,13 +293,15 @@ export function TimeOffForm({
       </div>
       {showTeam && (
         <TeamOffCalendar
-          team={team!}
+          // A new calendar for each person, so it starts on the month of their dates.
+          key={personId}
+          team={shownTeam!}
           offByDay={offByDay}
           daysOff={offSet}
           blocked={blocks}
           canPickBlocked={selfApproves}
           canPickFull={mayExceed}
-          leads={forMe ? team!.leads : undefined}
+          leads={shownTeam!.leads}
           today={today}
           start={startDate}
           end={endDate}
@@ -295,7 +314,7 @@ export function TimeOffForm({
           className={`rounded-lg px-3 py-2 text-sm ${mayExceed ? "bg-amber-500/10 text-amber-800 dark:text-amber-300" : "bg-red-500/10 text-red-700 dark:text-red-300"}`}
         >
           <i className="pi pi-users mr-1.5 text-xs" aria-hidden />
-          {team!.name} allows {team!.max} of {team!.size} people off at the same time, and {fmtShortDay(teamClash.day)} already has{" "}
+          {shownTeam!.name} allows {shownTeam!.max} of {shownTeam!.size} people off at the same time, and {fmtShortDay(teamClash.day)} already has{" "}
           {teamClash.names.length} ({teamClash.names.join(", ")}) off or waiting for approval. {mayExceed ? "You can still save it." : "Pick other days."}
         </p>
       )}

@@ -29,33 +29,68 @@ export const canManagePerson = (a: Auth, person: { id: number; teamId: number | 
 export async function teamOffFor(auth: Auth, from: string, to: string): Promise<TeamOff | undefined> {
   const teamId = auth.user.teamId;
   if (teamId === null) return undefined;
-  const [team, [{ size }], off, leads] = await Promise.all([
-    db.query.teams.findFirst({ where: eq(schema.teams.id, teamId), columns: { name: true, maxOff: true } }),
-    db.select({ size: count() }).from(schema.users).where(eq(schema.users.teamId, teamId)),
+  const team = (await teamsOffFor(auth, [teamId], from, to))[teamId];
+  // Other team leads' vacation is only for a team lead's own form.
+  return team && { ...team, leads: auth.ledTeam ? team.leads : undefined };
+}
+
+/**
+ * For the request form of someone who enters time off for others: the calendar of each of these teams from `from` to
+ * `to` (everyone's time off in it, approved or waiting; the form leaves out the person it is for), and every team
+ * lead's vacation, for when the person is a team lead.
+ */
+export async function teamsOffFor(auth: Auth, teamIds: number[], from: string, to: string): Promise<Record<number, TeamOff>> {
+  const ids = [...new Set(teamIds)];
+  if (!ids.length) return {};
+  const [teams, sizes, off, leads] = await Promise.all([
+    db.select({ id: schema.teams.id, name: schema.teams.name, maxOff: schema.teams.maxOff }).from(schema.teams).where(inArray(schema.teams.id, ids)),
     db
-      .select({ name: schema.users.name, startDate: schema.timeOff.startDate, endDate: schema.timeOff.endDate, status: schema.timeOff.status })
+      .select({ teamId: schema.users.teamId, size: count() })
+      .from(schema.users)
+      .where(inArray(schema.users.teamId, ids))
+      .groupBy(schema.users.teamId),
+    db
+      .select({
+        id: schema.timeOff.id,
+        userId: schema.timeOff.userId,
+        teamId: schema.users.teamId,
+        name: schema.users.name,
+        startDate: schema.timeOff.startDate,
+        endDate: schema.timeOff.endDate,
+        status: schema.timeOff.status,
+      })
       .from(schema.timeOff)
       .innerJoin(schema.users, eq(schema.users.id, schema.timeOff.userId))
       .where(
         and(
-          eq(schema.users.teamId, teamId),
-          ne(schema.timeOff.userId, auth.user.id),
+          inArray(schema.users.teamId, ids),
           inArray(schema.timeOff.status, ["approved", "pending"]),
           lte(schema.timeOff.startDate, to),
           gte(schema.timeOff.endDate, from),
         ),
       ),
-    auth.ledTeam ? leadsOnVacation(auth.user.id, from, to, true) : Promise.resolve(undefined),
+    leadsOnVacation(null, from, to, true),
   ]);
-  if (!team) return undefined;
-  return {
-    name: team.name,
-    max: team.maxOff,
-    size,
-    off: off.map((o) => ({ name: o.name, startDate: o.startDate, endDate: o.endDate, pending: o.status === "pending" })),
-    canExceed: auth.role !== "worker",
-    leads,
-  };
+  const out: Record<number, TeamOff> = {};
+  for (const t of teams) {
+    out[t.id] = {
+      name: t.name,
+      max: t.maxOff,
+      size: sizes.find((s) => s.teamId === t.id)?.size ?? 0,
+      off: off
+        .filter((o) => o.teamId === t.id)
+        .map((o) => ({ id: o.id, userId: o.userId, name: o.name, startDate: o.startDate, endDate: o.endDate, pending: o.status === "pending" })),
+      canExceed: auth.role !== "worker",
+      leads,
+    };
+  }
+  return out;
+}
+
+/** The people who lead a team. */
+export async function teamLeadIds(): Promise<Set<number>> {
+  const rows = await db.select({ id: schema.teams.leaderId }).from(schema.teams).where(isNotNull(schema.teams.leaderId));
+  return new Set(rows.map((r) => r.id!));
 }
 
 /** Whether this person leads a team. */
@@ -64,22 +99,29 @@ export async function isTeamLead(userId: number) {
 }
 
 /** The vacation of every team lead but `exceptId` from `from` to `to`: approved, and with `withPending` waiting too. */
-export async function leadsOnVacation(exceptId: number, from: string, to: string, withPending: boolean): Promise<LeadOff[]> {
+export async function leadsOnVacation(exceptId: number | null, from: string, to: string, withPending: boolean): Promise<LeadOff[]> {
   const rows = await db
-    .select({ name: schema.users.name, startDate: schema.timeOff.startDate, endDate: schema.timeOff.endDate, status: schema.timeOff.status })
+    .select({
+      id: schema.timeOff.id,
+      userId: schema.timeOff.userId,
+      name: schema.users.name,
+      startDate: schema.timeOff.startDate,
+      endDate: schema.timeOff.endDate,
+      status: schema.timeOff.status,
+    })
     .from(schema.timeOff)
     .innerJoin(schema.users, eq(schema.users.id, schema.timeOff.userId))
     .where(
       and(
         eq(schema.timeOff.kind, "vacation"),
         inArray(schema.timeOff.status, withPending ? ["approved", "pending"] : ["approved"]),
-        ne(schema.timeOff.userId, exceptId),
+        exceptId === null ? undefined : ne(schema.timeOff.userId, exceptId),
         inArray(schema.timeOff.userId, db.select({ id: schema.teams.leaderId }).from(schema.teams).where(isNotNull(schema.teams.leaderId))),
         lte(schema.timeOff.startDate, to),
         gte(schema.timeOff.endDate, from),
       ),
     );
-  return rows.map((r) => ({ name: r.name, startDate: r.startDate, endDate: r.endDate, pending: r.status === "pending" }));
+  return rows.map((r) => ({ id: r.id, userId: r.userId, name: r.name, startDate: r.startDate, endDate: r.endDate, pending: r.status === "pending" }));
 }
 
 /**

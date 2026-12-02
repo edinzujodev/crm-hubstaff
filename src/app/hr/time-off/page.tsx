@@ -13,7 +13,7 @@ import { localDay } from "@/lib/format";
 import { blockedBetween, daysOffBetween, holidaysBetween } from "@/lib/holidays";
 import { managedPeople } from "@/lib/hr";
 import { TIME_OFF_KINDS, type TimeOffKind } from "@/lib/leave-days";
-import { balanceFor, canDecide, canManagePerson } from "@/lib/time-off";
+import { balanceFor, canDecide, canManagePerson, teamLeadIds, teamsOffFor } from "@/lib/time-off";
 
 /**
  * Who is away when, as a month planner. Everyone sees who is out; the kind of time off and requests still waiting
@@ -53,6 +53,11 @@ async function TimeOffContent({ params }: { params: Promise<{ m?: string; who?: 
     daysOffBetween(ymd(year - 1, 1, 1), ymd(year + 1, 12, 31)),
     blockedBetween(today, ymd(year + 1, 12, 31)),
   ]);
+  // For the form: the calendar of the team of whoever time off is entered for (the viewer included).
+  const [teamsOff, leads] = await Promise.all([
+    teamsOffFor(auth, [auth.user.teamId, ...people.map((p) => p.teamId)].filter((id): id is number => id !== null), today, ymd(year + 1, 12, 31)),
+    teamLeadIds(),
+  ]);
   const teamName = new Map(teams.map((t) => [t.id, t.name]));
   const shownKinds = new Set<TimeOffKind | "out">();
 
@@ -75,8 +80,9 @@ async function TimeOffContent({ params }: { params: Promise<{ m?: string; who?: 
   const kinds = [...TIME_OFF_KINDS.filter((k) => k === "vacation" || k === "sick" || shownKinds.has(k)), ...(shownKinds.has("out") ? (["out"] as const) : [])];
 
   const form = {
-    me: { id: auth.user.id, name: auth.user.name },
-    people: people.map((p) => ({ id: p.id, name: p.name })),
+    me: { id: auth.user.id, name: auth.user.name, teamId: auth.user.teamId, lead: leads.has(auth.user.id) },
+    people: people.map((p) => ({ id: p.id, name: p.name, teamId: p.teamId, lead: leads.has(p.id) })),
+    teams: teamsOff,
     daysOff: [...daysOff],
     vacationLeft: Math.max(0, balance.left - balance.pending),
     selfApproves: auth.role === "super_admin",

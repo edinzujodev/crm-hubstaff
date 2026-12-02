@@ -14,7 +14,7 @@ import { fmtLongDay, fmtRange, ymd } from "@/lib/days";
 import { localDay } from "@/lib/format";
 import { blockedBetween, daysOffBetween } from "@/lib/holidays";
 import { hrPeople, waitingRequests } from "@/lib/hr";
-import { canDecide, countDays } from "@/lib/time-off";
+import { canDecide, countDays, teamLeadIds, teamsOffFor } from "@/lib/time-off";
 import { documentsFor } from "@/lib/time-off-documents";
 import { SickNoteIcon } from "@/components/sick-notes";
 import { filterCounts, matchesFilter, STATUS_FILTERS, StatusFilter, type StatusFilterKey } from "@/components/time-off-status-filter";
@@ -80,12 +80,19 @@ async function RequestsContent({ show }: { show: Promise<string | undefined> }) 
       : [],
   );
   const byId = new Map(everyone.map((p) => [p.id, p]));
+  // For changing someone's time off: the calendar of their team.
+  const [teamsOff, leads] = await Promise.all([
+    teamsOffFor(auth, everyone.map((p) => p.teamId).filter((id): id is number => id !== null), today, ymd(year + 1, 12, 31)),
+    teamLeadIds(),
+  ]);
   const counts = filterCounts(FILTER_KEYS, rows);
   const shownRows = rows.filter((r) => matchesFilter(filter.key, r.status));
   // For changing someone's time off from the list at the bottom.
   const form = {
-    me: { id: auth.user.id, name: auth.user.name },
-    people: [],
+    me: { id: auth.user.id, name: auth.user.name, teamId: auth.user.teamId, lead: leads.has(auth.user.id) },
+    // Only for the team calendar when changing someone's time off (this page doesn't add new time off).
+    people: everyone.map((p) => ({ id: p.id, name: p.name, teamId: p.teamId, lead: leads.has(p.id) })),
+    teams: teamsOff,
     daysOff: [...daysOff],
     vacationLeft: 0,
     selfApproves: admin,

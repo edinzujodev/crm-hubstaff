@@ -52,7 +52,8 @@ export type TeamOff = {
   max: number | null;
   /** Everyone in the team, the worker included. */
   size: number;
-  off: { name: string; startDate: string; endDate: string; pending: boolean }[];
+  /** Everyone in the team's time off (approved or waiting); the form leaves out the person's own. */
+  off: { id: number; userId: number; name: string; startDate: string; endDate: string; pending: boolean }[];
   /** Team leads and super admins may go past the team's limit (they are warned); workers can't. */
   canExceed: boolean;
   /** For a team lead: the other team leads' vacation (approved or waiting). Two leads can't be on vacation at once. */
@@ -60,7 +61,7 @@ export type TeamOff = {
 };
 
 /** A team lead's vacation, approved or waiting. */
-export type LeadOff = { name: string; startDate: string; endDate: string; pending: boolean };
+export type LeadOff = { id: number; userId: number; name: string; startDate: string; endDate: string; pending: boolean };
 
 /** The first of `leads` on vacation on a working day of `t`, if any. */
 export function leadOverlap(leads: LeadOff[], t: { startDate: string; endDate: string }, daysOff: Set<string>): LeadOff | undefined {

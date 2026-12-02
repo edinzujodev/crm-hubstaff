@@ -152,7 +152,7 @@ export function TeamOffCalendar({
           </span>
         )}
         <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-sm border border-primary bg-primary/10" aria-hidden /> Your dates
+          <span className="h-2.5 w-2.5 rounded-sm border border-primary bg-primary/10" aria-hidden /> Picked dates
         </span>
         <span className="flex items-center gap-1.5">
           <span className="flex h-3 min-w-3 items-center justify-center rounded-full bg-foreground/15 px-0.5 text-[9px] font-semibold text-foreground/70" aria-hidden>
