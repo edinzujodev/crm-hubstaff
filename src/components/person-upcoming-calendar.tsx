@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Tooltip } from "primereact/tooltip";
 import { addDays, dueIn, eachDay, fmtMonth, fmtShortDay, isWeekend, monthBounds, shiftMonth, weekday } from "@/lib/days";
 import { KIND_LABEL, KIND_TONE, type TimeOffKind } from "@/lib/leave-days";
 
@@ -28,6 +29,8 @@ export function PersonUpcomingCalendar({ items, holidays, today }: { items: Upco
 
   return (
     <section className="card flex flex-col gap-3 p-5" aria-label="Upcoming time off">
+      {/* PrimeReact tooltips for the days and the pill; a new one for each month, so it finds the new days. */}
+      <Tooltip key={month} target=".person-up-tip" position="top" showDelay={100} />
       <div className="flex items-center justify-between gap-2">
         <h2 className="font-semibold">Upcoming</h2>
         <div className="flex items-center">
@@ -61,8 +64,8 @@ export function PersonUpcomingCalendar({ items, holidays, today }: { items: Upco
           return (
             <span
               key={d}
-              title={title}
-              className={`relative flex h-7 items-center justify-center rounded border tabular-nums ${other ? "invisible" : ""} ${
+              data-pr-tooltip={title}
+              className={`person-up-tip relative flex h-7 items-center justify-center rounded border tabular-nums ${other ? "invisible" : ""} ${
                 t && !holiday
                   ? `${KIND_TONE[t.kind]} font-semibold ${t.pending ? "border-dashed border-current/50" : "border-transparent"}`
                   : holiday
@@ -79,21 +82,25 @@ export function PersonUpcomingCalendar({ items, holidays, today }: { items: Upco
       </div>
       {/* At the bottom of the card: the next time off as a pill in its kind's colour; a click shows its month. */}
       <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-3 text-xs">
-        <span className="text-muted">{next && next.startDate <= today ? "Off now" : "Next time off"}</span>
+        <span className="whitespace-nowrap text-muted">{next && next.startDate <= today ? "Off now" : "Next"}</span>
         {next ? (
           <button
             type="button"
             onClick={() => setMonth(next.startDate <= today ? thisMonth : next.startDate.slice(0, 7))}
-            title={`Show ${fmtMonth(next.startDate.slice(0, 7))}`}
-            className={`flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 font-medium tabular-nums hover:brightness-95 dark:hover:brightness-125 ${KIND_TONE[next.kind]} ${
+            data-pr-tooltip={[
+              next.startDate > today ? `Starts ${dueIn(next.startDate, today).toLowerCase()}` : "",
+              next.pending ? "waiting for approval" : "",
+              `click to show ${fmtMonth(next.startDate.slice(0, 7))}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+            className={`person-up-tip flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 font-medium tabular-nums hover:brightness-95 dark:hover:brightness-125 ${KIND_TONE[next.kind]} ${
               next.pending ? "border border-dashed border-current/50" : ""
             }`}
           >
             {KIND_LABEL[next.kind]}
             <span className="font-normal opacity-80">
               {next.startDate === next.endDate ? dmyShort(next.startDate) : `${dmyShort(next.startDate)} – ${dmyShort(next.endDate)}`}
-              {next.startDate > today && ` · ${dueIn(next.startDate, today).toLowerCase()}`}
-              {next.pending && " · waiting"}
             </span>
           </button>
         ) : (
