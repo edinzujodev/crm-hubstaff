@@ -32,7 +32,7 @@ async function CalendarContent({ params }: { params: Promise<{ m?: string; who?:
   // The grid shows a few days of the months around this one too.
   const [from, to] = [ymd(year, Number(month.slice(5)) - 1, 23), ymd(year, Number(month.slice(5)) + 1, 7)];
 
-  const { items, teams, narrowed: teamOnly } = await companyCalendar(auth, from, to, who === "team");
+  const { items, teams, narrowed: teamOnly } = await companyCalendar(auth, from, to, who === "team", { away: true });
 
   const eventTeams: EventTeamOption[] = admin
     ? [{ id: null, name: "Whole company" }, ...teams]
@@ -64,10 +64,15 @@ async function CalendarContent({ params }: { params: Promise<{ m?: string; who?:
         today={today}
         items={items}
         eventTeams={eventTeams}
+        perCell={5}
         legend={
           <>
             <Legend tone="bg-primary" label="Event" />
             <Legend tone="bg-teal-500/40" label="Google Calendar" />
+            <Legend tone="bg-sky-500/40" label="Vacation" />
+            <Legend tone="bg-rose-500/40" label="Sick leave" />
+            <Legend tone="bg-violet-500/40" label="Personal day" />
+            <Legend tone="bg-zinc-500/40" label="Unpaid leave / away" />
             <Legend tone="bg-emerald-500/40" label="Public holiday" />
             <Legend tone="bg-amber-500/40" label="Religious holiday" />
             <Legend tone="bg-blue-500/40" label="US holiday" />

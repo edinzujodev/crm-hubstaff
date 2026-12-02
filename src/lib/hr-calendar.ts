@@ -4,7 +4,7 @@ import type { CalendarItem } from "@/components/hr-calendar";
 import type { Auth } from "@/lib/auth";
 import { fmtRange, ymd } from "@/lib/days";
 import { blockedBetween, holidaysBetween } from "@/lib/holidays";
-import { canManagePerson, type TimeOffKind, type TimeOffStatus } from "@/lib/time-off";
+import { canManagePerson, KIND_LABEL, KIND_TONE, statusLabel, type TimeOffKind, type TimeOffStatus } from "@/lib/time-off";
 import { describeRepeat, occurrences } from "@/lib/recurrence";
 import { googleEventsBetween } from "@/lib/google-calendar";
 
@@ -21,15 +21,16 @@ function sameDayIn(year: number, day: string) {
 
 /**
  * Everything on the company calendar from `from` to `to`: holidays, days blocked for time off, events (repeats
- * spread out), birthdays and work anniversaries. With `teamOnly`, events and people are narrowed to the person's
- * teams. Items carry edit data when the person may change them (the /hr page uses it; widgets ignore it).
+ * spread out), birthdays and work anniversaries; with `away`, who is off too. With `teamOnly`, events and people
+ * are narrowed to the person's teams. Items carry edit data when the person may change them (the /hr page uses it;
+ * widgets ignore it).
  */
-export async function companyCalendar(auth: Auth, from: string, to: string, teamOnly = false) {
+export async function companyCalendar(auth: Auth, from: string, to: string, teamOnly = false, { away = false }: { away?: boolean } = {}) {
   const admin = auth.role === "super_admin";
   const myTeams = myTeamIds(auth);
   const narrowed = teamOnly && myTeams.length > 0;
 
-  const [users, teams, holidays, blocked, events, google] = await Promise.all([
+  const [users, teams, holidays, blocked, events, google, off] = await Promise.all([
     db.select().from(schema.users).orderBy(asc(schema.users.name)),
     db.select({ id: schema.teams.id, name: schema.teams.name }).from(schema.teams).orderBy(asc(schema.teams.name)),
     holidaysBetween(from, to),
@@ -50,6 +51,7 @@ export async function companyCalendar(auth: Auth, from: string, to: string, team
         ),
       ),
     googleEventsBetween(from, to),
+    away ? awayBetween(auth, from, to, teamOnly) : Promise.resolve([]),
   ]);
   const inScope = (u: { teamId: number | null }) => !narrowed || (u.teamId !== null && myTeams.includes(u.teamId));
   const teamName = new Map(teams.map((t) => [t.id, t.name]));
@@ -128,6 +130,27 @@ export async function companyCalendar(auth: Auth, from: string, to: string, team
       end: g.end,
       title: time && g.start === g.end ? `${g.startTime} ${g.title}` : g.title,
       details: [time ? `Time: ${time}` : "All day", g.location ? `Where: ${g.location}` : "", g.description ?? "", "From the company Google Calendar."].filter(Boolean),
+    });
+  }
+
+  // Who is off. The kind and the note only show to the person and whoever approves for them (sick leave stays
+  // private); everyone else sees "Away". Requests still waiting show faded, to those who may see them.
+  for (const t of off) {
+    const kind = t.kind === "out" ? null : t.kind;
+    items.push({
+      key: `t-${t.id}`,
+      type: "time-off",
+      start: t.startDate,
+      end: t.endDate,
+      title: `${t.name} · ${kind ? KIND_LABEL[kind] : "Away"}${t.halfDay ? " (½)" : ""}`,
+      tone: kind ? KIND_TONE[kind] : "bg-zinc-500/15 text-zinc-700 dark:text-zinc-300",
+      tentative: t.status === "pending",
+      details: [
+        kind ? KIND_LABEL[kind] : "Away",
+        t.halfDay ? "Half a day" : "",
+        kind ? (t.status === "pending" ? "Waiting for approval" : statusLabel(kind, t.status)) : "",
+        t.note ? `Note: ${t.note}` : "",
+      ].filter(Boolean),
     });
   }
 

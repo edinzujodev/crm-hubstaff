@@ -18,7 +18,7 @@ function Legend({ tone, label }: { tone: string; label: string }) {
   );
 }
 
-/** The company calendar for everyone: the company Google Calendar, events, holidays, birthdays and anniversaries. */
+/** The company calendar for everyone: who is off, the company Google Calendar, events, holidays, birthdays and anniversaries. */
 async function CalendarContent({ params }: { params: Promise<{ m?: string }> }) {
   await connection();
   const auth = await pageGuard();
@@ -29,7 +29,7 @@ async function CalendarContent({ params }: { params: Promise<{ m?: string }> }) 
   const year = Number(month.slice(0, 4));
   // The grid shows a few days of the months around this one too.
   const [from, to] = [ymd(year, Number(month.slice(5)) - 1, 23), ymd(year, Number(month.slice(5)) + 1, 7)];
-  const { items } = await companyCalendar(auth, from, to);
+  const { items } = await companyCalendar(auth, from, to, false, { away: true });
   // Read-only here: changing events and holidays is done on the HR calendar.
   const shown = items.map((i) => ({ ...i, event: undefined, holiday: undefined, blockId: undefined }));
 
@@ -46,9 +46,14 @@ async function CalendarContent({ params }: { params: Promise<{ m?: string }> }) 
         today={today}
         items={shown}
         eventTeams={[]}
+        perCell={5}
         legend={
           <>
             <Legend tone="bg-teal-500/40" label="Google Calendar" />
+            <Legend tone="bg-sky-500/40" label="Vacation" />
+            <Legend tone="bg-rose-500/40" label="Sick leave" />
+            <Legend tone="bg-violet-500/40" label="Personal day" />
+            <Legend tone="bg-zinc-500/40" label="Unpaid leave / away" />
             <Legend tone="bg-primary" label="Event" />
             <Legend tone="bg-emerald-500/40" label="Public holiday" />
             <Legend tone="bg-amber-500/40" label="Religious holiday" />

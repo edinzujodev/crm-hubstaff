@@ -32,7 +32,6 @@ export type CalendarItem = {
 
 /** Working days only: the calendars leave out Saturdays and Sundays. */
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
-const MAX_IN_CELL = 2;
 
 function Chip({ item, onOpen }: { item: CalendarItem; onOpen: (i: CalendarItem) => void }) {
   return (
@@ -63,6 +62,7 @@ export function HrCalendar({
   items,
   eventTeams,
   legend,
+  perCell = 2,
 }: {
   /** "yyyy-mm" */
   month: string;
@@ -73,7 +73,10 @@ export function HrCalendar({
   /** Where the person may add events; empty when they can't add any. */
   eventTeams: EventTeamOption[];
   legend: React.ReactNode;
+  /** How many things a day shows before "+N more". */
+  perCell?: number;
 }) {
+  const MAX_IN_CELL = perCell;
   const [open, setOpen] = useState<CalendarItem | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   // Everything on a day with more than fits in its cell.
