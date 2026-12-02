@@ -121,7 +121,9 @@ export async function companyCalendar(auth: Auth, from: string, to: string, team
   }
 
   // The company Google Calendar (HR → Google Calendar): for everyone, read-only.
+  const allDayGoogle = new Set<string>();
   for (const g of google.events) {
+    if (!g.startTime) allDayGoogle.add(`g-${g.id}`);
     const time = g.startTime ? `${g.startTime}${g.endTime ? `–${g.endTime}` : ""}` : null;
     items.push({
       key: `g-${g.id}`,
@@ -180,7 +182,48 @@ export async function companyCalendar(auth: Auth, from: string, to: string, team
     }
   }
 
-  return { items, teams, narrowed };
+  return { items: mergeSameDays(items, allDayGoogle), teams, narrowed };
+}
+
+/** Words that don't change what a holiday is: "US: New Year's Day" and "New Year's Day" are the same day. */
+const FILLER = new Set(["day", "the", "and", "of", "catholic", "holiday", "holidays", "us", "observed", "public"]);
+const meaning = (title: string) =>
+  new Set(
+    title
+      .toLowerCase()
+      .replace(/['’]s\b/g, "")
+      .split(/[^a-z]+/)
+      .filter((w) => w.length > 1 && !FILLER.has(w)),
+  );
+// Which one is kept when two mean the same day: the local holiday first, then the religious one, the US one, Google.
+const RANK: Partial<Record<CalendarItem["type"], number>> = { holiday: 0, religious: 1, "us-holiday": 2, google: 3 };
+const FROM: Partial<Record<CalendarItem["type"], string>> = {
+  holiday: "the local holidays",
+  religious: "the religious holidays",
+  "us-holiday": "the US holidays",
+  google: "the company Google Calendar",
+};
+
+/**
+ * One entry for a day that is on two calendars with the same meaning (Christmas, New Year's Day...): holidays and
+ * all-day Google events on the same single day whose names share a meaningful word. The one kept says where else
+ * the day is.
+ */
+function mergeSameDays(items: CalendarItem[], allDayGoogle: Set<string>): CalendarItem[] {
+  const mergeable = (i: CalendarItem) => RANK[i.type] !== undefined && i.start === i.end && (i.type !== "google" || allDayGoogle.has(i.key));
+  const kept: CalendarItem[] = [];
+  const dropped = new Set<CalendarItem>();
+  for (const i of items.filter(mergeable).sort((a, b) => RANK[a.type]! - RANK[b.type]!)) {
+    const words = meaning(i.title);
+    const same = kept.find((k) => k.start === i.start && [...meaning(k.title)].some((w) => words.has(w)));
+    if (!same) {
+      kept.push(i);
+      continue;
+    }
+    same.details = [...(same.details ?? []), `Also on ${FROM[i.type]}: ${i.title.replace(/^US: /, "")}.`];
+    dropped.add(i);
+  }
+  return items.filter((i) => !dropped.has(i));
 }
 
 export type AwayEntry = {
