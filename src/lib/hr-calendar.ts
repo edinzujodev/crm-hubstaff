@@ -6,6 +6,7 @@ import { fmtRange, ymd } from "@/lib/days";
 import { blockedBetween, holidaysBetween } from "@/lib/holidays";
 import { canManagePerson, type TimeOffKind, type TimeOffStatus } from "@/lib/time-off";
 import { describeRepeat, occurrences } from "@/lib/recurrence";
+import { googleEventsBetween } from "@/lib/google-calendar";
 
 /** The teams whose things "My team" shows: the person's own team, plus the teams they lead. */
 export const myTeamIds = (auth: Auth) =>
@@ -28,7 +29,7 @@ export async function companyCalendar(auth: Auth, from: string, to: string, team
   const myTeams = myTeamIds(auth);
   const narrowed = teamOnly && myTeams.length > 0;
 
-  const [users, teams, holidays, blocked, events] = await Promise.all([
+  const [users, teams, holidays, blocked, events, google] = await Promise.all([
     db.select().from(schema.users).orderBy(asc(schema.users.name)),
     db.select({ id: schema.teams.id, name: schema.teams.name }).from(schema.teams).orderBy(asc(schema.teams.name)),
     holidaysBetween(from, to),
@@ -48,6 +49,7 @@ export async function companyCalendar(auth: Auth, from: string, to: string, team
               : isNull(schema.events.teamId),
         ),
       ),
+    googleEventsBetween(from, to),
   ]);
   const inScope = (u: { teamId: number | null }) => !narrowed || (u.teamId !== null && myTeams.includes(u.teamId));
   const teamName = new Map(teams.map((t) => [t.id, t.name]));
@@ -55,7 +57,7 @@ export async function companyCalendar(auth: Auth, from: string, to: string, team
 
   for (const h of holidays) {
     items.push({
-      key: `h-${h.date}-${h.name}`,
+      key: `h-${h.date}-${h.region}-${h.name}`,
       type: h.region === "us" ? "us-holiday" : h.dayOff ? "holiday" : "religious",
       start: h.date,
       end: h.date,
@@ -114,6 +116,19 @@ export async function companyCalendar(auth: Auth, from: string, to: string, team
         event: editable,
       });
     }
+  }
+
+  // The company Google Calendar (HR → Google Calendar): for everyone, read-only.
+  for (const g of google.events) {
+    const time = g.startTime ? `${g.startTime}${g.endTime ? `–${g.endTime}` : ""}` : null;
+    items.push({
+      key: `g-${g.id}`,
+      type: "google",
+      start: g.start,
+      end: g.end,
+      title: time && g.start === g.end ? `${g.startTime} ${g.title}` : g.title,
+      details: [time ? `Time: ${time}` : "All day", g.location ? `Where: ${g.location}` : "", g.description ?? "", "From the company Google Calendar."].filter(Boolean),
+    });
   }
 
   for (const u of users) {

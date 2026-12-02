@@ -506,7 +506,7 @@ export const WIDGETS: Record<WidgetType, WidgetDef> = {
   },
   "hr-calendar": {
     label: "Company calendar",
-    description: "Events, holidays, blocked days, birthdays and work anniversaries.",
+    description: "The company Google Calendar, events, holidays, blocked days, birthdays and work anniversaries.",
     roles: ALL,
     defaultSize: "l",
     fields: [viewField, lengthField, scopeField],

@@ -8,6 +8,7 @@ import { useCrumb } from "@/components/crumb";
 const SECTIONS: Record<string, string> = {
   dashboard: "Dashboard",
   tasks: "Tasks",
+  calendar: "Calendar",
   critical: "Critical",
   recurring: "Recurring",
   leads: "Leads",
@@ -34,6 +35,7 @@ const HR_PAGES: Record<string, string> = {
   teams: "Teams",
   holidays: "Holidays",
   "task-settings": "Task settings",
+  "google-calendar": "Google Calendar",
 };
 /** Named pages one level under a section (not detail pages with an id). */
 const SUBPAGES: Record<string, string> = {

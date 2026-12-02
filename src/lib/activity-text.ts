@@ -45,6 +45,8 @@ export const VERBS: Record<string, string> = {
   "lead.convert": "turned the lead {x} into a client",
   "lead.delete": "deleted the lead {x}",
   "settings.urgency": "changed the urgency levels",
+  "settings.google_calendar_connect": "connected the Google Calendar of {x}",
+  "settings.google_calendar_disconnect": "disconnected the Google Calendar of {x}",
 };
 
 /** The filter on HR → Activity: which actions each area covers. */

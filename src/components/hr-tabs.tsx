@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { TableSkeleton } from "@/components/page-skeleton";
 import type { Auth } from "@/lib/auth";
 
-export type HrTab = "calendar" | "time-off" | "requests" | "balances" | "people" | "teams" | "holidays" | "task-settings" | "activity";
+export type HrTab = "calendar" | "time-off" | "requests" | "balances" | "people" | "teams" | "holidays" | "task-settings" | "google-calendar" | "activity";
 
 const TITLES: Record<HrTab, string> = {
   calendar: "Calendar",
@@ -13,6 +13,8 @@ const TITLES: Record<HrTab, string> = {
   teams: "Teams",
   holidays: "Holidays",
   "task-settings": "Task settings",
+  // Super admins only: the company Google Calendar connection.
+  "google-calendar": "Google Calendar",
   activity: "Activity",
 };
 

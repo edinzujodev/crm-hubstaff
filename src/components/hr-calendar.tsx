@@ -10,7 +10,7 @@ import { ORDER, TYPE_ICON, TYPE_TONE } from "@/lib/calendar-tones";
 
 export type CalendarItem = {
   key: string;
-  type: "holiday" | "religious" | "us-holiday" | "blocked" | "birthday" | "anniversary" | "event" | "time-off";
+  type: "holiday" | "religious" | "us-holiday" | "blocked" | "birthday" | "anniversary" | "event" | "google" | "time-off";
   start: string;
   end: string;
   title: string;

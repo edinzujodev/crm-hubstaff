@@ -9,6 +9,7 @@ export const TYPE_TONE: Record<CalendarItem["type"], string> = {
   birthday: "bg-pink-500/15 text-pink-800 dark:text-pink-300",
   anniversary: "bg-indigo-500/15 text-indigo-800 dark:text-indigo-300",
   event: "bg-primary text-(--primary-fg)",
+  google: "bg-teal-500/15 text-teal-800 dark:text-teal-300",
   "time-off": "bg-sky-500/15 text-sky-800 dark:text-sky-300",
 };
 export const TYPE_ICON: Record<CalendarItem["type"], string> = {
@@ -19,6 +20,7 @@ export const TYPE_ICON: Record<CalendarItem["type"], string> = {
   birthday: "pi-gift",
   anniversary: "pi-trophy",
   event: "pi-calendar",
+  google: "pi-google",
   "time-off": "pi-sun",
 };
-export const ORDER: CalendarItem["type"][] = ["holiday", "blocked", "event", "religious", "us-holiday", "birthday", "anniversary", "time-off"];
+export const ORDER: CalendarItem["type"][] = ["holiday", "blocked", "event", "google", "religious", "us-holiday", "birthday", "anniversary", "time-off"];

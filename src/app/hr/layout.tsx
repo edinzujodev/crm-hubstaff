@@ -41,6 +41,7 @@ async function HrNav() {
       items: [
         { href: "/hr/holidays", label: "Holidays", icon: "pi-star" },
         { href: "/hr/task-settings", label: "Task settings", icon: "pi-cog" },
+        ...(auth.role === "super_admin" ? [{ href: "/hr/google-calendar", label: "Google Calendar", icon: "pi-google" }] : []),
       ],
     },
   ];

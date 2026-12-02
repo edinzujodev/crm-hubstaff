@@ -67,6 +67,7 @@ async function CalendarContent({ params }: { params: Promise<{ m?: string; who?:
         legend={
           <>
             <Legend tone="bg-primary" label="Event" />
+            <Legend tone="bg-teal-500/40" label="Google Calendar" />
             <Legend tone="bg-emerald-500/40" label="Public holiday" />
             <Legend tone="bg-amber-500/40" label="Religious holiday" />
             <Legend tone="bg-blue-500/40" label="US holiday" />

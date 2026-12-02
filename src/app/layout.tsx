@@ -75,6 +75,7 @@ async function NavLinks() {
   const links: [string, string, string, boolean][] = [
     ["/dashboard", "Dashboard", "pi-home", true],
     ["/tasks", "Tasks", "pi-check-square", true],
+    ["/calendar", "Calendar", "pi-calendar", true],
     ["/leads", "Leads", "pi-bullseye", role === "super_admin"],
     ["/clients", "Clients", "pi-briefcase", role === "super_admin" || role === "leader"],
     ["/reports", "Reports", "pi-chart-bar", role === "super_admin" || role === "leader"],
