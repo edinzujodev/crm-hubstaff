@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { addDays, eachDay, fmtMonth, fmtShortDay, isWeekend, monthBounds, shiftMonth, weekday } from "@/lib/days";
+import { addDays, dueIn, eachDay, fmtMonth, fmtShortDay, isWeekend, monthBounds, shiftMonth, weekday } from "@/lib/days";
 import { KIND_LABEL, KIND_TONE, type TimeOffKind } from "@/lib/leave-days";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
@@ -77,16 +77,29 @@ export function PersonUpcomingCalendar({ items, holidays, today }: { items: Upco
           );
         })}
       </div>
-      <p className="border-t border-border pt-3 text-xs">
-        <span className="text-muted">Next: </span>
+      {/* At the bottom of the card: the next time off as a pill in its kind's colour; a click shows its month. */}
+      <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-3 text-xs">
+        <span className="text-muted">{next && next.startDate <= today ? "Off now" : "Next time off"}</span>
         {next ? (
-          <span className="font-medium tabular-nums">
-            {dmyShort(next.startDate)} – {dmyShort(next.endDate)} <span className="font-normal text-muted">({KIND_LABEL[next.kind]}{next.pending ? ", waiting" : ""})</span>
-          </span>
+          <button
+            type="button"
+            onClick={() => setMonth(next.startDate <= today ? thisMonth : next.startDate.slice(0, 7))}
+            title={`Show ${fmtMonth(next.startDate.slice(0, 7))}`}
+            className={`flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 font-medium tabular-nums hover:brightness-95 dark:hover:brightness-125 ${KIND_TONE[next.kind]} ${
+              next.pending ? "border border-dashed border-current/50" : ""
+            }`}
+          >
+            {KIND_LABEL[next.kind]}
+            <span className="font-normal opacity-80">
+              {next.startDate === next.endDate ? dmyShort(next.startDate) : `${dmyShort(next.startDate)} – ${dmyShort(next.endDate)}`}
+              {next.startDate > today && ` · ${dueIn(next.startDate, today).toLowerCase()}`}
+              {next.pending && " · waiting"}
+            </span>
+          </button>
         ) : (
-          <span className="text-muted">nothing planned</span>
+          <span className="text-muted">Nothing planned</span>
         )}
-      </p>
+      </div>
     </section>
   );
 }
