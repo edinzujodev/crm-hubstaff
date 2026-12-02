@@ -137,13 +137,13 @@ export function TeamOffCalendar({
           );
         })}
       </div>
-      <p className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted">
+      <p className="flex items-center gap-x-3 whitespace-nowrap text-[11px] text-muted">
         <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-sm border border-red-300 bg-red-500/10" aria-hidden /> Team full
+          <span className="h-2.5 w-2.5 rounded-sm border border-red-300 bg-red-500/10" aria-hidden /> Full
         </span>
         {leads && leads.length > 0 && (
           <span className="flex items-center gap-1.5">
-            <span className="h-0.5 w-2.5 rounded-full bg-amber-500" aria-hidden /> Team lead on vacation
+            <span className="h-0.5 w-2.5 rounded-full bg-amber-500" aria-hidden /> Lead away
           </span>
         )}
         {blocked.length > 0 && (
@@ -152,13 +152,13 @@ export function TeamOffCalendar({
           </span>
         )}
         <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-sm border border-primary bg-primary/10" aria-hidden /> Picked dates
+          <span className="h-2.5 w-2.5 rounded-sm border border-primary bg-primary/10" aria-hidden /> Picked
         </span>
-        <span className="flex items-center gap-1.5">
+        <span className="flex items-center gap-1.5" title="Hover a day for names">
           <span className="flex h-3 min-w-3 items-center justify-center rounded-full bg-foreground/15 px-0.5 text-[9px] font-semibold text-foreground/70" aria-hidden>
             1
           </span>
-          People off (hover for names)
+          Off
         </span>
       </p>
     </section>
