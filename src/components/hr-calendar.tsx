@@ -121,7 +121,7 @@ export function HrCalendar({
             return (
               <div
                 key={d}
-                className={`group min-h-[4.75rem] border-b border-r border-border p-1 [&:nth-child(5n)]:border-r-0 ${inMonth(d) ? "" : "opacity-45"}`}
+                className={`group ${perCell > 2 ? "min-h-[8.5rem]" : "min-h-[4.75rem]"} border-b border-r border-border p-1 [&:nth-child(5n)]:border-r-0 ${inMonth(d) ? "" : "opacity-45"}`}
               >
                 <div className="mb-0.5 flex items-center justify-between">
                   <span
