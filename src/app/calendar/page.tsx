@@ -1,13 +1,16 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { connection } from "next/server";
 import { HrCalendar } from "@/components/hr-calendar";
 import { MonthSwitch } from "@/components/hr-switches";
 import { TableSkeleton } from "@/components/page-skeleton";
 import { pageGuard } from "@/lib/auth";
 import { config } from "@/lib/config";
-import { monthBounds, ymd } from "@/lib/days";
+import { addDays, fmtShortDay, isDay, isWeekend, monthBounds, weekday, ymd } from "@/lib/days";
 import { localDay } from "@/lib/format";
 import { companyCalendar } from "@/lib/hr-calendar";
+
+type View = "month" | "week" | "day";
 
 function Legend({ tone, label }: { tone: string; label: string }) {
   return (
@@ -18,28 +21,103 @@ function Legend({ tone, label }: { tone: string; label: string }) {
   );
 }
 
+const mondayOf = (d: string) => addDays(d, -((weekday(d) + 6) % 7));
+/** The next (or previous) working day. */
+const stepDay = (d: string, n: 1 | -1) => {
+  let x = addDays(d, n);
+  while (isWeekend(x)) x = addDays(x, n);
+  return x;
+};
+const short = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
+
+const hrefFor = (view: View, day: string) => (view === "month" ? `/calendar?m=${day.slice(0, 7)}` : `/calendar?v=${view}&d=${day}`);
+
+/** Month, Week and Day, as one segmented control. */
+function ViewSwitch({ view, anchor }: { view: View; anchor: string }) {
+  const tab = (on: boolean) => `rounded-md px-2.5 py-1 text-xs font-medium ${on ? "bg-foreground text-background" : "text-muted hover:text-foreground"}`;
+  return (
+    <nav className="flex items-center gap-0.5 rounded-lg border border-border p-0.5" aria-label="Calendar view">
+      {(["month", "week", "day"] as const).map((v) => (
+        <Link key={v} href={hrefFor(v, anchor)} className={tab(v === view)} aria-current={v === view ? "page" : undefined}>
+          {v === "month" ? "Month" : v === "week" ? "Week" : "Day"}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** Today, then ‹ the week or day shown ›. */
+function StepSwitch({ view, day, today }: { view: "week" | "day"; day: string; today: string }) {
+  const link = "flex h-8 w-8 items-center justify-center rounded-md hover:bg-foreground/5";
+  const [prev, next] = view === "week" ? [addDays(day, -7), addDays(day, 7)] : [stepDay(day, -1), stepDay(day, 1)];
+  const showsToday = view === "week" ? mondayOf(today) === day : today === day;
+  const label = view === "week" ? `${short(day)} – ${short(addDays(day, 4))}/${addDays(day, 4).slice(0, 4)}` : fmtShortDay(day);
+  return (
+    <span className="flex items-center gap-1 text-sm">
+      {!showsToday && (
+        <Link href={hrefFor(view, view === "week" ? mondayOf(today) : today)} className="mr-1 rounded-md border border-border px-2.5 py-1 text-xs font-medium hover:bg-foreground/5">
+          Today
+        </Link>
+      )}
+      <Link href={hrefFor(view, prev)} className={link} aria-label={view === "week" ? "Previous week" : "Previous day"}>
+        <i className="pi pi-chevron-left text-xs" aria-hidden />
+      </Link>
+      <span className="min-w-36 text-center font-semibold tabular-nums">{label}</span>
+      <Link href={hrefFor(view, next)} className={link} aria-label={view === "week" ? "Next week" : "Next day"}>
+        <i className="pi pi-chevron-right text-xs" aria-hidden />
+      </Link>
+    </span>
+  );
+}
+
 /** The company calendar for everyone: who is off, the company Google Calendar, events, holidays, birthdays and anniversaries. */
-async function CalendarContent({ params }: { params: Promise<{ m?: string }> }) {
+async function CalendarContent({ params }: { params: Promise<{ m?: string; v?: string; d?: string }> }) {
   await connection();
   const auth = await pageGuard();
   const today = localDay(new Date(), config.timeZone);
-  const { m } = await params;
-  const month = m && /^\d{4}-(0[1-9]|1[0-2])$/.test(m) ? m : today.slice(0, 7);
-  const { first, last } = monthBounds(month);
-  const year = Number(month.slice(0, 4));
-  // The grid shows a few days of the months around this one too.
-  const [from, to] = [ymd(year, Number(month.slice(5)) - 1, 23), ymd(year, Number(month.slice(5)) + 1, 7)];
+  const { m, v, d } = await params;
+  const view: View = v === "week" || v === "day" ? v : "month";
+  const wanted = d && isDay(d) ? d : today;
+
+  let month: string, first: string, last: string, from: string, to: string, anchor: string;
+  if (view === "month") {
+    month = m && /^\d{4}-(0[1-9]|1[0-2])$/.test(m) ? m : today.slice(0, 7);
+    ({ first, last } = monthBounds(month));
+    const year = Number(month.slice(0, 4));
+    // The grid shows a few days of the months around this one too.
+    [from, to] = [ymd(year, Number(month.slice(5)) - 1, 23), ymd(year, Number(month.slice(5)) + 1, 7)];
+    anchor = today.slice(0, 7) === month ? today : first;
+  } else if (view === "week") {
+    first = mondayOf(wanted);
+    last = addDays(first, 4);
+    [from, to, month, anchor] = [first, last, first.slice(0, 7), wanted];
+  } else {
+    // A weekend day moves on to the Monday.
+    first = last = isWeekend(wanted) ? stepDay(wanted, 1) : wanted;
+    [from, to, month, anchor] = [first, first, first.slice(0, 7), first];
+  }
+
   const { items } = await companyCalendar(auth, from, to, false, { away: true });
   // Read-only here: changing events and holidays is done on the HR calendar.
   const shown = items.map((i) => ({ ...i, event: undefined, holiday: undefined, blockId: undefined }));
 
   return (
-    <section className="card overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
-        <h1 className="text-lg font-semibold">Calendar</h1>
-        <MonthSwitch base="/calendar" month={month} current={today.slice(0, 7)} team={false} />
+    // On tablets and up the calendar fills the screen under the top bar (the page has 1.5rem of padding above and below).
+    <section className="card overflow-hidden md:flex md:h-[calc(100dvh-6.5rem)] md:min-h-[28rem] md:flex-col">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-lg font-semibold">Calendar</h1>
+          <ViewSwitch view={view} anchor={anchor} />
+        </div>
+        {view === "month" ? (
+          <MonthSwitch base="/calendar" month={month} current={today.slice(0, 7)} team={false} />
+        ) : (
+          <StepSwitch view={view} day={first} today={today} />
+        )}
       </div>
       <HrCalendar
+        view={view}
+        fill
         month={month}
         first={first}
         last={last}
@@ -69,7 +147,11 @@ async function CalendarContent({ params }: { params: Promise<{ m?: string }> }) 
 }
 
 export default function CalendarPage({ searchParams }: PageProps<"/calendar">) {
-  const params = searchParams.then((p) => ({ m: typeof p.m === "string" ? p.m : undefined }));
+  const params = searchParams.then((p) => ({
+    m: typeof p.m === "string" ? p.m : undefined,
+    v: typeof p.v === "string" ? p.v : undefined,
+    d: typeof p.d === "string" ? p.d : undefined,
+  }));
   return (
     <Suspense fallback={<TableSkeleton rows={6} />}>
       <CalendarContent params={params} />

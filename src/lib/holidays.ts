@@ -114,6 +114,22 @@ export function builtInHolidays(year: number): Omit<HolidayEntry, "source">[] {
 /** How a hidden row matches the built-in holiday it hides (both lists have a New Year's Day and a Christmas). */
 export const holidayKey = (h: { date: string; name: string; region: HolidayRegion }) => `${h.region}|${h.date}|${h.name}`;
 
+/** Words that don't change what a holiday is: "US: New Year's Day" and "New Year's Day" are the same day. */
+const FILLER = new Set(["day", "the", "and", "of", "catholic", "holiday", "holidays", "us", "observed", "public"]);
+const meaning = (title: string) =>
+  new Set(
+    title
+      .toLowerCase()
+      .replace(/['’]s\b/g, "")
+      .split(/[^a-z]+/)
+      .filter((w) => w.length > 1 && !FILLER.has(w)),
+  );
+/** Two names for the same day (New Year's Day, Christmas…): they share a word that means something. */
+export function sameMeaning(a: string, b: string) {
+  const words = meaning(a);
+  return [...meaning(b)].some((w) => words.has(w));
+}
+
 /** Every holiday from `from` to `to`: the built-in ones minus those a super admin hid, plus the custom ones. */
 export async function holidaysBetween(from: string, to: string): Promise<HolidayEntry[]> {
   const rows = await db
@@ -133,7 +149,11 @@ export async function holidaysBetween(from: string, to: string): Promise<Holiday
       out.push({ date: r.date, name: r.name, dayOff: r.region === "ba" && r.dayOff, region: r.region, source: "custom", id: r.id });
     }
   }
-  return out.sort((a, b) => a.date.localeCompare(b.date));
+  // A US holiday on the same day as one here, meaning the same (New Year's Day, Christmas), is left out: the one
+  // here is enough.
+  const local = out.filter((h) => h.region !== "us");
+  const kept = out.filter((h) => h.region !== "us" || !local.some((l) => l.date === h.date && sameMeaning(l.name, h.name)));
+  return kept.sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /** The days off for everyone from `from` to `to`. */

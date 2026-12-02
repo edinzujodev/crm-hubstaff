@@ -3,7 +3,7 @@ import { db, schema } from "@/db";
 import type { CalendarItem } from "@/components/hr-calendar";
 import type { Auth } from "@/lib/auth";
 import { fmtRange, ymd } from "@/lib/days";
-import { blockedBetween, holidaysBetween } from "@/lib/holidays";
+import { blockedBetween, holidaysBetween, sameMeaning } from "@/lib/holidays";
 import { canManagePerson, KIND_LABEL, KIND_TONE, statusLabel, type TimeOffKind, type TimeOffStatus } from "@/lib/time-off";
 import { describeRepeat, occurrences } from "@/lib/recurrence";
 import { googleEventsBetween } from "@/lib/google-calendar";
@@ -185,16 +185,6 @@ export async function companyCalendar(auth: Auth, from: string, to: string, team
   return { items: mergeSameDays(items, allDayGoogle), teams, narrowed };
 }
 
-/** Words that don't change what a holiday is: "US: New Year's Day" and "New Year's Day" are the same day. */
-const FILLER = new Set(["day", "the", "and", "of", "catholic", "holiday", "holidays", "us", "observed", "public"]);
-const meaning = (title: string) =>
-  new Set(
-    title
-      .toLowerCase()
-      .replace(/['’]s\b/g, "")
-      .split(/[^a-z]+/)
-      .filter((w) => w.length > 1 && !FILLER.has(w)),
-  );
 // Which one is kept when two mean the same day: the local holiday first, then the religious one, the US one, Google.
 const RANK: Partial<Record<CalendarItem["type"], number>> = { holiday: 0, religious: 1, "us-holiday": 2, google: 3 };
 const FROM: Partial<Record<CalendarItem["type"], string>> = {
@@ -214,8 +204,7 @@ function mergeSameDays(items: CalendarItem[], allDayGoogle: Set<string>): Calend
   const kept: CalendarItem[] = [];
   const dropped = new Set<CalendarItem>();
   for (const i of items.filter(mergeable).sort((a, b) => RANK[a.type]! - RANK[b.type]!)) {
-    const words = meaning(i.title);
-    const same = kept.find((k) => k.start === i.start && [...meaning(k.title)].some((w) => words.has(w)));
+    const same = kept.find((k) => k.start === i.start && sameMeaning(k.title, i.title));
     if (!same) {
       kept.push(i);
       continue;
