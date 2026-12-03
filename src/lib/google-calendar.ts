@@ -170,7 +170,16 @@ export async function googleEventsBetween(from: string, to: string): Promise<{ e
       }).toString();
       const res = await fetch(url, { headers: { Authorization: `Bearer ${access}` }, signal: AbortSignal.timeout(8000) });
       if (!res.ok) {
-        throw new Error(res.status === 403 ? "Google refused access to the calendar. Is the Google Calendar API turned on for the app?" : `Google answered ${res.status}.`);
+        // Google says why: the API turned off for the app's Google Cloud project is the usual one.
+        const why = res.status === 403 ? await res.json().catch(() => null) : null;
+        const disabled = JSON.stringify(why ?? "").includes("SERVICE_DISABLED") || JSON.stringify(why ?? "").includes("accessNotConfigured");
+        throw new Error(
+          disabled
+            ? "The Google Calendar API is turned off for the app's Google Cloud project. Turn it on in Google Cloud Console → APIs & Services → Library → Google Calendar API → Enable, then wait a few minutes."
+            : res.status === 403
+              ? "Google refused access to the calendar. Try disconnecting and connecting it again."
+              : `Google answered ${res.status}.`,
+        );
       }
       const body = (await res.json()) as { items?: ApiEvent[]; nextPageToken?: string };
       for (const item of body.items ?? []) {
