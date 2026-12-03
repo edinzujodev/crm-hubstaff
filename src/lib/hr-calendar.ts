@@ -6,7 +6,7 @@ import { fmtRange, ymd } from "@/lib/days";
 import { blockedBetween, holidaysBetween, sameMeaning } from "@/lib/holidays";
 import { canManagePerson, KIND_LABEL, KIND_TONE, statusLabel, type TimeOffKind, type TimeOffStatus } from "@/lib/time-off";
 import { describeRepeat, occurrences } from "@/lib/recurrence";
-import { googleEventsBetween } from "@/lib/google-calendar";
+import { calendarConnection, googleEventsBetween } from "@/lib/google-calendar";
 
 /** The teams whose things "My team" shows: the person's own team, plus the teams they lead. */
 export const myTeamIds = (auth: Auth) =>
@@ -30,7 +30,7 @@ export async function companyCalendar(auth: Auth, from: string, to: string, team
   const myTeams = myTeamIds(auth);
   const narrowed = teamOnly && myTeams.length > 0;
 
-  const [users, teams, holidays, blocked, events, google, off] = await Promise.all([
+  const [users, teams, holidays, blocked, events, google, off, calendar] = await Promise.all([
     db.select().from(schema.users).orderBy(asc(schema.users.name)),
     db.select({ id: schema.teams.id, name: schema.teams.name }).from(schema.teams).orderBy(asc(schema.teams.name)),
     holidaysBetween(from, to),
@@ -52,7 +52,12 @@ export async function companyCalendar(auth: Auth, from: string, to: string, team
       ),
     googleEventsBetween(from, to),
     away ? awayBetween(auth, from, to, teamOnly) : Promise.resolve([]),
+    calendarConnection(),
   ]);
+  // Whose Google Calendar it is: the person in the app with that Google account (or who connected it).
+  const calendarOwner = calendar
+    ? (users.find((u) => u.email.toLowerCase() === calendar.email.toLowerCase()) ?? users.find((u) => u.id === calendar.connectedById))?.name ?? calendar.email
+    : null;
   const inScope = (u: { teamId: number | null }) => !narrowed || (u.teamId !== null && myTeams.includes(u.teamId));
   const teamName = new Map(teams.map((t) => [t.id, t.name]));
   const items: CalendarItem[] = [];
@@ -188,7 +193,8 @@ export async function companyCalendar(auth: Auth, from: string, to: string, team
   for (const i of merged) {
     if (i.type !== "google") continue;
     const time = i.details?.[0]?.startsWith("Time: ") ? i.details[0].slice(6) : null;
-    i.title = time && i.start === i.end ? `${time.slice(0, 5)} Busy` : "Busy";
+    const busy = calendarOwner ? `${calendarOwner} · Busy` : "Busy";
+    i.title = time && i.start === i.end ? `${time.slice(0, 5)} ${busy}` : busy;
   }
   return { items: merged, teams, narrowed };
 }
