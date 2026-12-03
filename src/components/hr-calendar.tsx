@@ -24,6 +24,8 @@ export type CalendarItem = {
   tone?: string;
   /** An icon in place of the type's (time-off kinds have their own). */
   icon?: string;
+  /** Events: who they are for, the whole company or a team (with its name). */
+  audience?: { team: boolean; label: string };
   /** Set when the signed-in person may edit this event. */
   event?: EventData;
   /** Set when the signed-in person may edit this holiday (super admins). */
@@ -31,6 +33,19 @@ export type CalendarItem = {
   /** Set on blocked days when the signed-in person may unblock them (super admins). */
   blockId?: number;
 };
+
+/** Who an event is for, as a small tag: "Everyone", or the team's name. */
+function Audience({ audience }: { audience: NonNullable<CalendarItem["audience"]> }) {
+  return (
+    <span
+      className="ml-auto inline-flex min-w-0 max-w-[55%] shrink-0 items-center gap-0.5 rounded bg-current/15 px-1 text-[9px] font-medium leading-3.5"
+      title={audience.team ? `For the team ${audience.label}` : "For everyone"}
+    >
+      <i className={`pi ${audience.team ? "pi-users" : "pi-globe"} shrink-0 text-[8px]`} aria-hidden />
+      <span className="truncate">{audience.label}</span>
+    </span>
+  );
+}
 
 /** Working days only: the calendars leave out Saturdays and Sundays. */
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
@@ -47,7 +62,8 @@ function Chip({ item, onOpen }: { item: CalendarItem; onOpen: (i: CalendarItem) 
     >
       <i className={`pi ${item.icon ?? TYPE_ICON[item.type]} shrink-0 text-[9px]`} aria-hidden />
       <span className="truncate">{item.title}</span>
-      {item.repeats && <i className="pi pi-replay ml-auto shrink-0 text-[8px] opacity-70" aria-label="Repeats" />}
+      {item.audience && <Audience audience={item.audience} />}
+      {item.repeats && <i className={`pi pi-replay shrink-0 text-[8px] opacity-70 ${item.audience ? "" : "ml-auto"}`} aria-label="Repeats" />}
     </button>
   );
 }
@@ -419,6 +435,11 @@ function TimeGrid({
                     <>
                       <span className="block tabular-nums opacity-80">{timeOf(i)}</span>
                       <span className="block font-medium">{title}</span>
+                      {i.audience && (
+                        <span className="mt-0.5 flex">
+                          <Audience audience={i.audience} />
+                        </span>
+                      )}
                     </>
                   )}
                   {detailed && m[1] - m[0] > 40 && more.length > 0 && <span className="mt-0.5 block whitespace-pre-line opacity-80">{more.join("\n")}</span>}

@@ -114,6 +114,7 @@ export async function companyCalendar(auth: Auth, from: string, to: string, team
         end: o.end,
         title: time && o.start === o.end ? `${e.startTime} ${e.title}` : e.title,
         repeats: !!repeats,
+        audience: e.teamId ? { team: true, label: teamName.get(e.teamId) ?? "A team" } : { team: false, label: "Everyone" },
         details: [
           time ? `Time: ${time}` : "All day",
           repeats ? `Repeats: ${repeats}` : "",
