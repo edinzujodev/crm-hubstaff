@@ -208,8 +208,8 @@ export function CalendarSkeleton() {
     <section role="status" aria-label="Loading" className="card overflow-hidden md:flex md:h-[calc(100dvh-6.5rem)] md:min-h-[28rem] md:flex-col">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-lg font-semibold">Calendar</h1>
           <Skeleton width="10.5rem" height="1.9rem" borderRadius="0.5rem" />
+          <Skeleton width="9.5rem" height="1.9rem" borderRadius="0.5rem" />
         </div>
         <Skeleton width="13rem" height="2rem" borderRadius="0.5rem" />
       </div>
