@@ -121,7 +121,7 @@ export function HrCalendar({
     const el = gridRef.current;
     if (!fill || !el) return;
     const measure = () => {
-      // Each row: the day number line (with "+N more" beside it), then chips of 20px each.
+      // Each row: the day number line, then chips of 20px each ("+N more" takes the place of one).
       const rowHeight = el.clientHeight / weeks;
       setFits(Math.max(1, Math.floor((rowHeight - 30) / 20)));
     };
@@ -181,6 +181,8 @@ export function HrCalendar({
             {days.map((d) => {
               const list = on(d);
               const isToday = d === today;
+              // When not all fit, the last place goes to "+N more".
+              const shown = list.length > limit ? Math.max(0, limit - 1) : list.length;
               return (
                 <div
                   key={d}
@@ -194,16 +196,6 @@ export function HrCalendar({
                     >
                       {Number(d.slice(8))}
                     </span>
-                    {/* Filling the screen, "+N more" sits by the day number, so it never gets cut off. */}
-                    {fill && list.length > limit && (
-                      <button
-                        type="button"
-                        onClick={() => setMore({ day: d, items: list })}
-                        className="ml-auto mr-1 cursor-pointer text-[11px] leading-4 font-medium text-muted hover:text-foreground"
-                      >
-                        +{list.length - limit} more
-                      </button>
-                    )}
                     {canAdd && (
                       <button
                         type="button"
@@ -216,19 +208,20 @@ export function HrCalendar({
                     )}
                   </div>
                   <div className={`space-y-0.5 ${fill ? "min-h-0 flex-1 overflow-hidden" : ""}`}>
-                    {list.slice(0, limit).map((i) => (
+                    {list.slice(0, shown).map((i) => (
                       <Chip key={i.key} item={i} onOpen={openItem} />
                     ))}
-                    {!fill && list.length > limit && (
-                      <button
-                        type="button"
-                        onClick={() => setMore({ day: d, items: list })}
-                        className="cursor-pointer px-1.5 text-[11px] leading-4 font-medium text-muted hover:text-foreground"
-                      >
-                        +{list.length - limit} more
-                      </button>
-                    )}
                   </div>
+                  {/* At the bottom of the day: a quiet button that opens everything on it. */}
+                  {shown < list.length && (
+                    <button
+                      type="button"
+                      onClick={() => setMore({ day: d, items: list })}
+                      className="mt-0.5 flex w-full shrink-0 cursor-pointer items-center justify-center gap-1 rounded bg-foreground/[0.04] px-1.5 py-0.5 text-[11px] leading-4 font-medium text-muted transition-colors hover:bg-foreground/[0.08] hover:text-foreground"
+                    >
+                      +{list.length - shown} more
+                    </button>
+                  )}
                 </div>
               );
             })}
