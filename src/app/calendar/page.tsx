@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { HrCalendar } from "@/components/hr-calendar";
 import { MonthSwitch } from "@/components/hr-switches";
+import { DayPicker } from "@/components/day-picker";
 import { PendingFrame } from "@/components/pending-frame";
 import { RememberCalendar } from "@/components/remember-calendar";
 import { CalendarSkeleton } from "@/components/page-skeleton";
@@ -82,7 +83,7 @@ function StepSwitch({ view, day, today, team }: { view: "week" | "day"; day: str
       <Link href={hrefFor(view, prev, team)} className={link} aria-label={view === "week" ? "Previous week" : "Previous day"}>
         <i className="pi pi-chevron-left text-xs" aria-hidden />
       </Link>
-      <span className="min-w-36 text-center font-semibold tabular-nums">{label}</span>
+      <DayPicker label={label} day={day} view={view} team={team} />
       <Link href={hrefFor(view, next, team)} className={link} aria-label={view === "week" ? "Next week" : "Next day"}>
         <i className="pi pi-chevron-right text-xs" aria-hidden />
       </Link>

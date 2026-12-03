@@ -1,7 +1,10 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
+/** Sent (bubbling) from inside the frame by something that opens another page without a link, e.g. a date picker. */
+export const NAVIGATE_EVENT = "app:navigate";
 
 /**
  * A section that shows it is loading while a link inside it is opening another page (another month, week, day...):
@@ -15,6 +18,17 @@ export function PendingFrame({ className = "", children }: { className?: string;
   // The address when the link was clicked: loading lasts until it changes.
   const [from, setFrom] = useState<string | null>(null);
   const pending = from !== null && from === search;
+  const box = useRef<HTMLElement>(null);
+  const latest = useRef(search);
+  useEffect(() => {
+    latest.current = search;
+  }, [search]);
+  useEffect(() => {
+    const el = box.current;
+    const onNavigate = () => setFrom(latest.current);
+    el?.addEventListener(NAVIGATE_EVENT, onNavigate);
+    return () => el?.removeEventListener(NAVIGATE_EVENT, onNavigate);
+  }, []);
 
   useEffect(() => {
     if (!pending) return;
@@ -33,6 +47,7 @@ export function PendingFrame({ className = "", children }: { className?: string;
 
   return (
     <section
+      ref={box}
       className={`relative ${className} [&>:nth-child(2)]:transition-opacity ${pending ? "cursor-progress [&>:nth-child(2)]:opacity-50" : ""}`}
       aria-busy={pending}
       onClickCapture={onClickCapture}
