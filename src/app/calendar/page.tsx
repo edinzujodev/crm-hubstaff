@@ -1,11 +1,14 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { HrCalendar } from "@/components/hr-calendar";
 import { MonthSwitch } from "@/components/hr-switches";
 import { PendingFrame } from "@/components/pending-frame";
+import { RememberCalendar } from "@/components/remember-calendar";
 import { CalendarSkeleton } from "@/components/page-skeleton";
 import { pageGuard } from "@/lib/auth";
+import { CALENDAR_COOKIE } from "@/lib/calendar-filters";
 import { config } from "@/lib/config";
 import { addDays, fmtShortDay, isDay, isWeekend, monthBounds, weekday, ymd } from "@/lib/days";
 import { localDay } from "@/lib/format";
@@ -92,7 +95,13 @@ async function CalendarContent({ params }: { params: Promise<{ m?: string; v?: s
   await connection();
   const auth = await pageGuard();
   const today = localDay(new Date(), config.timeZone);
-  const { m, v, d, who } = await params;
+  const { m, d, ...rest } = await params;
+  let { v, who } = rest;
+  // Opened plainly (the menu, or coming back from another page): the view and Everyone / My team from last time.
+  if (!m && !v && !d && !who) {
+    const saved = new URLSearchParams(decodeURIComponent((await cookies()).get(CALENDAR_COOKIE)?.value ?? ""));
+    [v, who] = [saved.get("v") ?? undefined, saved.get("who") ?? undefined];
+  }
   const hasTeam = myTeamIds(auth).length > 0;
   const view: View = v === "week" || v === "day" ? v : "month";
   const wanted = d && isDay(d) ? d : today;
@@ -136,6 +145,7 @@ async function CalendarContent({ params }: { params: Promise<{ m?: string; v?: s
           <StepSwitch view={view} day={first} today={today} team={team} />
         )}
       </div>
+      <RememberCalendar view={view} team={team} />
       <HrCalendar
         view={view}
         fill
