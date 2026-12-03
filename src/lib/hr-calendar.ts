@@ -120,7 +120,9 @@ export async function companyCalendar(auth: Auth, from: string, to: string, team
     }
   }
 
-  // The company Google Calendar (HR → Google Calendar): for everyone, read-only.
+  // The company Google Calendar (HR → Google Calendar): for everyone, read-only. Its events only show as "Busy",
+  // with the time: the name, place and description stay hidden. (The name is kept until the merge below, which
+  // uses it to find holidays that are on both calendars, and is replaced right after.)
   const allDayGoogle = new Set<string>();
   for (const g of google.events) {
     if (!g.startTime) allDayGoogle.add(`g-${g.id}`);
@@ -130,8 +132,8 @@ export async function companyCalendar(auth: Auth, from: string, to: string, team
       type: "google",
       start: g.start,
       end: g.end,
-      title: time && g.start === g.end ? `${g.startTime} ${g.title}` : g.title,
-      details: [time ? `Time: ${time}` : "All day", g.location ? `Where: ${g.location}` : "", g.description ?? "", "From the company Google Calendar."].filter(Boolean),
+      title: g.title,
+      details: [time ? `Time: ${time}` : "All day", "From the company Google Calendar."],
     });
   }
 
@@ -182,7 +184,13 @@ export async function companyCalendar(auth: Auth, from: string, to: string, team
     }
   }
 
-  return { items: mergeSameDays(items, allDayGoogle), teams, narrowed };
+  const merged = mergeSameDays(items, allDayGoogle);
+  for (const i of merged) {
+    if (i.type !== "google") continue;
+    const time = i.details?.[0]?.startsWith("Time: ") ? i.details[0].slice(6) : null;
+    i.title = time && i.start === i.end ? `${time.slice(0, 5)} Busy` : "Busy";
+  }
+  return { items: merged, teams, narrowed };
 }
 
 // Which one is kept when two mean the same day: the local holiday first, then the religious one, the US one, Google.
@@ -209,7 +217,8 @@ function mergeSameDays(items: CalendarItem[], allDayGoogle: Set<string>): Calend
       kept.push(i);
       continue;
     }
-    same.details = [...(same.details ?? []), `Also on ${FROM[i.type]}: ${i.title.replace(/^US: /, "")}.`];
+    // A Google event's name stays hidden.
+    same.details = [...(same.details ?? []), i.type === "google" ? `Also on ${FROM[i.type]}.` : `Also on ${FROM[i.type]}: ${i.title.replace(/^US: /, "")}.`];
     dropped.add(i);
   }
   return items.filter((i) => !dropped.has(i));
