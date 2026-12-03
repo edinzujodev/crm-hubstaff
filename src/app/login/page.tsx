@@ -20,10 +20,7 @@ const ERRORS: Record<string, string> = {
 
 function Logo({ className = "" }: { className?: string }) {
   return (
-    <span className={`flex items-center gap-3 ${className}`}>
-      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-[#18181b] shadow-sm">
-        <i className="pi pi-check-square text-lg" aria-hidden />
-      </span>
+    <span className={`flex items-center ${className}`}>
       <span className="text-lg font-semibold tracking-tight">Client tracker</span>
     </span>
   );
@@ -119,7 +116,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
             <h2 className="relative text-2xl font-semibold leading-snug sm:text-3xl">
               Your place to work
               <br />
-              <span className="text-white/85">Plan. Track. Deliver.</span>
+              <span className="text-white/85">Excel and learn.</span>
             </h2>
             <LoginIllustration className="relative mt-auto hidden w-full max-w-md self-center md:block" />
           </section>
