@@ -23,7 +23,7 @@ export type LeaveRequest = {
 /** A small tinted calendar leaf per kind: the month(s) on top, the day(s) under it. */
 const KIND_LEAF: Record<TimeOffKind, string> = {
   vacation: "bg-sky-500/10 text-sky-700 dark:text-sky-300",
-  sick: "bg-rose-500/10 text-rose-700 dark:text-rose-300",
+  sick: "bg-pink-500/10 text-pink-700 dark:text-pink-300",
   personal: "bg-violet-500/10 text-violet-700 dark:text-violet-300",
   unpaid: "bg-zinc-500/10 text-zinc-700 dark:text-zinc-300",
   religious: "bg-amber-500/10 text-amber-800 dark:text-amber-300",

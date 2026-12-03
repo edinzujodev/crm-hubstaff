@@ -44,11 +44,11 @@ const DOT: Record<string, string> = {
   "bg-amber-500/15": "bg-amber-500",
   "bg-blue-500/10": "bg-blue-500",
   "bg-red-500/15": "bg-red-500",
-  "bg-pink-500/15": "bg-pink-500",
+  "bg-fuchsia-500/15": "bg-fuchsia-500",
   "bg-indigo-500/15": "bg-indigo-500",
   "bg-primary": "bg-primary",
   "bg-sky-500/15": "bg-sky-500",
-  "bg-rose-500/15": "bg-rose-500",
+  "bg-pink-500/15": "bg-pink-500",
   "bg-violet-500/15": "bg-violet-500",
   "bg-zinc-500/15": "bg-zinc-500",
 };

@@ -84,7 +84,7 @@ export function LeaveTiles({
           </span>
         )}
       </Box>
-      <Box dot="bg-rose-500" label="Sick" value={taken.sick} unit={dayWord(taken.sick)}>
+      <Box dot="bg-pink-500" label="Sick" value={taken.sick} unit={dayWord(taken.sick)}>
         {sickNote ?? `In ${b.year}`}
       </Box>
       <Box dot="bg-violet-500" label="Other absences" value={other} unit={dayWord(other)}>

@@ -105,7 +105,7 @@ async function BalancesContent() {
               <span key="l" className={`font-semibold tabular-nums ${b.left < 0 ? "text-red-600" : ""}`}>
                 {fmtNum(b.left)}
               </span>,
-              <span key="s" className={`tabular-nums ${sick.get(p.id) ? "text-rose-600 dark:text-rose-400" : "text-muted"}`}>
+              <span key="s" className={`tabular-nums ${sick.get(p.id) ? "text-pink-600 dark:text-pink-400" : "text-muted"}`}>
                 {sick.get(p.id) ? fmtNum(sick.get(p.id)!) : "—"}
               </span>,
             ],

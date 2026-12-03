@@ -28,7 +28,7 @@ import { documentsFor } from "@/lib/time-off-documents";
 /** The kinds of time off in the charts: always this order and these colours (checked for colour blindness and contrast in light and dark). */
 const SERIES: StackSeries[] = [
   { key: "vacation", label: KIND_LABEL.vacation, color: "#0084d1" },
-  { key: "sick", label: KIND_LABEL.sick, color: "#ff2056" },
+  { key: "sick", label: KIND_LABEL.sick, color: "#e60076" },
   { key: "personal", label: KIND_LABEL.personal, color: "#8e51ff" },
   { key: "religious", label: KIND_LABEL.religious, color: "#e17100" },
   { key: "unpaid", label: KIND_LABEL.unpaid, color: "#71717b" },

@@ -16,7 +16,7 @@ export const KIND_LABEL: Record<TimeOffKind, string> = {
 /** Colours per kind, for badges and the calendar (Tailwind classes that work in light and dark). */
 export const KIND_TONE: Record<TimeOffKind, string> = {
   vacation: "bg-sky-500/15 text-sky-800 dark:text-sky-300",
-  sick: "bg-rose-500/15 text-rose-800 dark:text-rose-300",
+  sick: "bg-pink-500/15 text-pink-800 dark:text-pink-300",
   personal: "bg-violet-500/15 text-violet-800 dark:text-violet-300",
   unpaid: "bg-zinc-500/15 text-zinc-700 dark:text-zinc-300",
   religious: "bg-amber-500/15 text-amber-800 dark:text-amber-300",

@@ -70,13 +70,13 @@ async function CalendarContent({ params }: { params: Promise<{ m?: string; who?:
             <Legend tone="bg-primary" label="Event" />
             <Legend tone="bg-teal-500/40" label="Google Calendar" />
             <Legend tone="bg-sky-500/40" label="Vacation" />
-            <Legend tone="bg-rose-500/40" label="Sick leave" />
+            <Legend tone="bg-pink-500/40" label="Sick leave" />
             <Legend tone="bg-violet-500/40" label="Personal day" />
             <Legend tone="bg-zinc-500/40" label="Unpaid leave / away" />
             <Legend tone="bg-emerald-500/40" label="Public holiday" />
             <Legend tone="bg-amber-500/40" label="Religious holiday" />
             <Legend tone="bg-blue-500/40" label="US holiday" />
-            <Legend tone="bg-pink-500/40" label="Birthday" />
+            <Legend tone="bg-fuchsia-500/40" label="Birthday" />
             <Legend tone="bg-indigo-500/40" label="Work anniversary" />
             <Legend tone="bg-red-500/40" label="Blocked for time off" />
           </>

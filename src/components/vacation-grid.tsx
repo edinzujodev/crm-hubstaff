@@ -10,7 +10,7 @@ import { KIND_LABEL, statusLabel, type TimeOffKind, type TimeOffStatus } from "@
  */
 const SOLID: Record<TimeOffKind | "out", string> = {
   vacation: "bg-sky-500",
-  sick: "bg-rose-500",
+  sick: "bg-pink-500",
   personal: "bg-violet-500",
   unpaid: "bg-zinc-400 dark:bg-zinc-500",
   religious: "bg-amber-500",
@@ -18,7 +18,7 @@ const SOLID: Record<TimeOffKind | "out", string> = {
 };
 const PENDING: Record<TimeOffKind | "out", string> = {
   vacation: "border-2 border-sky-400 bg-sky-500/10",
-  sick: "border-2 border-rose-400 bg-rose-500/10",
+  sick: "border-2 border-pink-400 bg-pink-500/10",
   personal: "border-2 border-violet-400 bg-violet-500/10",
   unpaid: "border-2 border-zinc-400 bg-zinc-500/10",
   religious: "border-2 border-amber-400 bg-amber-500/10",
