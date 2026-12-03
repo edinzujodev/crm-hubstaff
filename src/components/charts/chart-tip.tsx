@@ -36,12 +36,13 @@ export function ChartTip({ children }: { children: ReactNode }) {
       {tip && (
         <div
           role="tooltip"
-          className="pointer-events-none absolute z-10 w-max max-w-64 rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs shadow-sm"
+          // The same look as every other tooltip (the "Tooltip" section in globals.css).
+          className="site-tooltip-box pointer-events-none absolute z-10 w-max max-w-64"
           style={{ left: tip.x, top: tip.y, transform: "translate(-50%, calc(-100% - 8px))" }}
         >
-          <p className="text-sm font-semibold text-foreground">{tip.lines[0]}</p>
+          <p className="font-semibold">{tip.lines[0]}</p>
           {tip.lines.slice(1).map((l, i) => (
-            <p key={i} className="text-muted">
+            <p key={i} className="site-tooltip-muted">
               {l}
             </p>
           ))}

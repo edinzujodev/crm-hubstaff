@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Tooltip } from "primereact/tooltip";
 import { addDays, dueIn, eachDay, fmtMonth, fmtShortDay, isWeekend, monthBounds, shiftMonth, weekday } from "@/lib/days";
 import { KIND_LABEL, KIND_TONE, type TimeOffKind } from "@/lib/leave-days";
 
@@ -29,8 +28,6 @@ export function PersonUpcomingCalendar({ items, holidays, today }: { items: Upco
 
   return (
     <section className="card flex flex-col gap-3 p-5" aria-label="Upcoming time off">
-      {/* PrimeReact tooltips for the days and the pill; a new one for each month, so it finds the new days. */}
-      <Tooltip key={month} target=".person-up-tip" position="top" showDelay={100} />
       <div className="flex items-center justify-between gap-2">
         <h2 className="font-semibold">Upcoming</h2>
         <div className="flex items-center">
@@ -64,8 +61,8 @@ export function PersonUpcomingCalendar({ items, holidays, today }: { items: Upco
           return (
             <span
               key={d}
-              data-pr-tooltip={title}
-              className={`person-up-tip relative flex h-7 items-center justify-center rounded border tabular-nums ${other ? "invisible" : ""} ${
+              title={title}
+              className={`relative flex h-7 items-center justify-center rounded border tabular-nums ${other ? "invisible" : ""} ${
                 t && !holiday
                   ? `${KIND_TONE[t.kind]} font-semibold ${t.pending ? "border-dashed border-current/50" : "border-transparent"}`
                   : holiday
@@ -87,14 +84,14 @@ export function PersonUpcomingCalendar({ items, holidays, today }: { items: Upco
           <button
             type="button"
             onClick={() => setMonth(next.startDate <= today ? thisMonth : next.startDate.slice(0, 7))}
-            data-pr-tooltip={[
+            title={[
               next.startDate > today ? `Starts ${dueIn(next.startDate, today).toLowerCase()}` : "",
               next.pending ? "waiting for approval" : "",
               `click to show ${fmtMonth(next.startDate.slice(0, 7))}`,
             ]
               .filter(Boolean)
               .join(" · ")}
-            className={`person-up-tip flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 font-medium tabular-nums hover:brightness-95 dark:hover:brightness-125 ${KIND_TONE[next.kind]} ${
+            className={`flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 font-medium tabular-nums hover:brightness-95 dark:hover:brightness-125 ${KIND_TONE[next.kind]} ${
               next.pending ? "border border-dashed border-current/50" : ""
             }`}
           >
