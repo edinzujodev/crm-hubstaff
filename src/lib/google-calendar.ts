@@ -154,10 +154,11 @@ export async function googleEventsBetween(from: string, to: string): Promise<{ e
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL) return { events: hit.events };
   try {
-    const access = await accessToken(c);
+    let access = await accessToken(c);
+    let retried = false;
     const events: GoogleEvent[] = [];
     let pageToken: string | undefined;
-    do {
+    for (;;) {
       const url = new URL("https://www.googleapis.com/calendar/v3/calendars/primary/events");
       url.search = new URLSearchParams({
         // A day either side, so time zones can't cut anything off; the local days are checked below.
@@ -169,6 +170,14 @@ export async function googleEventsBetween(from: string, to: string): Promise<{ e
         ...(pageToken ? { pageToken } : {}),
       }).toString();
       const res = await fetch(url, { headers: { Authorization: `Bearer ${access}` }, signal: AbortSignal.timeout(8000) });
+      // 401: the access token kept in memory is no longer good (Google can drop one before its hour is up). Get a
+      // new one and ask again, once.
+      if (res.status === 401 && !retried) {
+        retried = true;
+        token = null;
+        access = await accessToken(c);
+        continue;
+      }
       if (!res.ok) {
         // Google says why: the API turned off for the app's Google Cloud project is the usual one.
         const why = res.status === 403 ? await res.json().catch(() => null) : null;
@@ -178,7 +187,9 @@ export async function googleEventsBetween(from: string, to: string): Promise<{ e
             ? "The Google Calendar API is turned off for the app's Google Cloud project. Turn it on in Google Cloud Console → APIs & Services → Library → Google Calendar API → Enable, then wait a few minutes."
             : res.status === 403
               ? "Google refused access to the calendar. Try disconnecting and connecting it again."
-              : `Google answered ${res.status}.`,
+              : res.status === 401
+                ? "Google no longer accepts the connection. Connect the calendar again."
+                : `Google answered ${res.status}.`,
         );
       }
       const body = (await res.json()) as { items?: ApiEvent[]; nextPageToken?: string };
@@ -187,13 +198,15 @@ export async function googleEventsBetween(from: string, to: string): Promise<{ e
         if (e && e.start <= to && e.end >= from) events.push(e);
       }
       pageToken = body.nextPageToken;
-    } while (pageToken);
+      if (!pageToken) break;
+    }
     if (cache.size > 50) cache.clear();
     cache.set(key, { at: Date.now(), events });
     return { events };
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
-    console.error("Google Calendar:", error);
+    // A warning, not an error: the calendar still shows (with the last events fetched) and says what went wrong.
+    console.warn("Google Calendar:", error);
     return { events: hit?.events ?? [], error };
   }
 }
