@@ -677,6 +677,27 @@ html[data-theme="blue"] {
 }
 
 /* ------------------------------------------------------------------ */
+/* A thin bar sliding along the top of something that is loading (PendingFrame). */
+.loading-bar {
+  animation: loading-bar 1.1s ease-in-out infinite;
+}
+@keyframes loading-bar {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading-bar {
+    width: 100%;
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* Icons PrimeIcons doesn't have, used like any other: an <i> with the classes "pi pi-palm".
    Each is an SVG mask filled with the text colour, so it takes the colour and size of the text around it.
    Palm: a filled silhouette (thin outlines get lost at the calendar's small sizes), a bit larger than the text. */

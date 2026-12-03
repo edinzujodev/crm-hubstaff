@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { HrCalendar } from "@/components/hr-calendar";
 import { MonthSwitch } from "@/components/hr-switches";
+import { PendingFrame } from "@/components/pending-frame";
 import { CalendarSkeleton } from "@/components/page-skeleton";
 import { pageGuard } from "@/lib/auth";
 import { config } from "@/lib/config";
@@ -121,7 +122,8 @@ async function CalendarContent({ params }: { params: Promise<{ m?: string; v?: s
 
   return (
     // On tablets and up the calendar fills the screen under the top bar (the page has 1.5rem of padding above and below).
-    <section className="card overflow-hidden md:flex md:h-[calc(100dvh-6.5rem)] md:min-h-[28rem] md:flex-col">
+    // While another month, week or day loads, a bar runs along the top and the calendar fades.
+    <PendingFrame className="card overflow-hidden md:flex md:h-[calc(100dvh-6.5rem)] md:min-h-[28rem] md:flex-col">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="sr-only">Calendar</h1>
@@ -161,7 +163,7 @@ async function CalendarContent({ params }: { params: Promise<{ m?: string; v?: s
           </>
         }
       />
-    </section>
+    </PendingFrame>
   );
 }
 
