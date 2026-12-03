@@ -196,3 +196,59 @@ export function TimeOffSkeleton({ rows = 3 }: { rows?: number }) {
     </div>
   );
 }
+
+/**
+ * The Calendar page while it loads: the same card, header, Monday-to-Friday month grid and legend bar as the real
+ * one (filling the screen on tablets and up), with grey stand-ins for the entries.
+ */
+export function CalendarSkeleton() {
+  // A few cells get one or two entries, so it reads as a calendar rather than an empty grid.
+  const entries = (n: number) => (n % 7 === 1 ? 2 : n % 4 === 2 ? 1 : 0);
+  return (
+    <section role="status" aria-label="Loading" className="card overflow-hidden md:flex md:h-[calc(100dvh-6.5rem)] md:min-h-[28rem] md:flex-col">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-lg font-semibold">Calendar</h1>
+          <Skeleton width="10.5rem" height="1.9rem" borderRadius="0.5rem" />
+        </div>
+        <Skeleton width="13rem" height="2rem" borderRadius="0.5rem" />
+      </div>
+      <div className="hidden md:flex md:min-h-0 md:flex-1 md:flex-col">
+        <div className="grid shrink-0 grid-cols-5 border-b border-border text-xs font-medium text-muted">
+          {["Mon", "Tue", "Wed", "Thu", "Fri"].map((w) => (
+            <div key={w} className="px-2 py-1.5">
+              {w}
+            </div>
+          ))}
+        </div>
+        <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-5">
+          {Array.from({ length: 25 }, (_, n) => (
+            <div key={n} className="flex min-h-0 flex-col gap-1 overflow-hidden border-b border-r border-border p-1 [&:nth-child(5n)]:border-r-0">
+              <Skeleton width="1.25rem" height="0.9rem" className="ml-1 mt-0.5" />
+              {Array.from({ length: entries(n) }, (_, k) => (
+                <Skeleton key={k} width={k ? "60%" : "85%"} height="1rem" />
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+      {/* Phones: the list of days. */}
+      <div className="divide-y divide-border md:hidden">
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="flex gap-3 px-4 py-3">
+            <Skeleton width="2.5rem" height="2.5rem" />
+            <div className="flex-1 space-y-1.5">
+              <Skeleton width="70%" height="1rem" />
+              <Skeleton width="45%" height="1rem" />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-t border-border px-4 py-3">
+        {Array.from({ length: 12 }, (_, i) => (
+          <Skeleton key={i} width={`${4 + (i % 4) * 1.25}rem`} height="0.75rem" />
+        ))}
+      </div>
+    </section>
+  );
+}

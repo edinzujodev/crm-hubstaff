@@ -3,7 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { HrCalendar } from "@/components/hr-calendar";
 import { MonthSwitch } from "@/components/hr-switches";
-import { TableSkeleton } from "@/components/page-skeleton";
+import { CalendarSkeleton } from "@/components/page-skeleton";
 import { pageGuard } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { addDays, fmtShortDay, isDay, isWeekend, monthBounds, weekday, ymd } from "@/lib/days";
@@ -153,7 +153,7 @@ export default function CalendarPage({ searchParams }: PageProps<"/calendar">) {
     d: typeof p.d === "string" ? p.d : undefined,
   }));
   return (
-    <Suspense fallback={<TableSkeleton rows={6} />}>
+    <Suspense fallback={<CalendarSkeleton />}>
       <CalendarContent params={params} />
     </Suspense>
   );
