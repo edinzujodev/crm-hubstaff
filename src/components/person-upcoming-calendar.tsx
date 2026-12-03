@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { addDays, dueIn, eachDay, fmtMonth, fmtShortDay, isWeekend, monthBounds, shiftMonth, weekday } from "@/lib/days";
-import { KIND_LABEL, KIND_TONE, type TimeOffKind } from "@/lib/leave-days";
+import { KIND_ICON, KIND_LABEL, KIND_TONE, type TimeOffKind } from "@/lib/leave-days";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 /** "10/12/26". */
@@ -95,6 +95,7 @@ export function PersonUpcomingCalendar({ items, holidays, today }: { items: Upco
               next.pending ? "border border-dashed border-current/50" : ""
             }`}
           >
+            <i className={`pi ${KIND_ICON[next.kind]} text-[10px]`} aria-hidden />
             {KIND_LABEL[next.kind]}
             <span className="font-normal opacity-80">
               {next.startDate === next.endDate ? dmyShort(next.startDate) : `${dmyShort(next.startDate)} – ${dmyShort(next.endDate)}`}

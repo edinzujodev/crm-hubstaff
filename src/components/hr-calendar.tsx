@@ -22,6 +22,8 @@ export type CalendarItem = {
   tentative?: boolean;
   /** Extra classes for the chip (time-off kinds have their own colours). */
   tone?: string;
+  /** An icon in place of the type's (time-off kinds have their own). */
+  icon?: string;
   /** Set when the signed-in person may edit this event. */
   event?: EventData;
   /** Set when the signed-in person may edit this holiday (super admins). */
@@ -43,7 +45,7 @@ function Chip({ item, onOpen }: { item: CalendarItem; onOpen: (i: CalendarItem) 
         item.tone ?? TYPE_TONE[item.type]
       } ${item.tentative ? "border border-dashed border-current opacity-60" : ""}`}
     >
-      <i className={`pi ${TYPE_ICON[item.type]} shrink-0 text-[9px]`} aria-hidden />
+      <i className={`pi ${item.icon ?? TYPE_ICON[item.type]} shrink-0 text-[9px]`} aria-hidden />
       <span className="truncate">{item.title}</span>
       {item.repeats && <i className="pi pi-replay ml-auto shrink-0 text-[8px] opacity-70" aria-label="Repeats" />}
     </button>
@@ -462,7 +464,7 @@ function DayList({ day, items, onOpen, hideEmpty = false }: { day: string; items
               <span
                 className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${i.tone ?? TYPE_TONE[i.type]} ${i.tentative ? "opacity-60" : ""}`}
               >
-                <i className={`pi ${TYPE_ICON[i.type]} text-[11px]`} aria-hidden />
+                <i className={`pi ${i.icon ?? TYPE_ICON[i.type]} text-[11px]`} aria-hidden />
               </span>
               <span className="min-w-0 flex-1 space-y-0.5">
                 <span className="block text-sm font-medium">

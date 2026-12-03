@@ -4,7 +4,7 @@ import type { CalendarItem } from "@/components/hr-calendar";
 import type { Auth } from "@/lib/auth";
 import { fmtRange, ymd } from "@/lib/days";
 import { blockedBetween, holidaysBetween, sameMeaning } from "@/lib/holidays";
-import { canManagePerson, KIND_LABEL, KIND_TONE, statusLabel, type TimeOffKind, type TimeOffStatus } from "@/lib/time-off";
+import { AWAY_ICON, canManagePerson, KIND_ICON, KIND_LABEL, KIND_TONE, statusLabel, type TimeOffKind, type TimeOffStatus } from "@/lib/time-off";
 import { describeRepeat, occurrences } from "@/lib/recurrence";
 import { calendarConnection, googleEventsBetween } from "@/lib/google-calendar";
 
@@ -153,6 +153,7 @@ export async function companyCalendar(auth: Auth, from: string, to: string, team
       end: t.endDate,
       title: `${t.name} · ${kind ? KIND_LABEL[kind] : "Away"}${t.halfDay ? " (½)" : ""}`,
       tone: kind ? KIND_TONE[kind] : "bg-zinc-500/15 text-zinc-700 dark:text-zinc-300",
+      icon: kind ? KIND_ICON[kind] : AWAY_ICON,
       tentative: t.status === "pending",
       details: [
         kind ? KIND_LABEL[kind] : "Away",

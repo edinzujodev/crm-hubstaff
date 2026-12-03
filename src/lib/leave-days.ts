@@ -22,6 +22,17 @@ export const KIND_TONE: Record<TimeOffKind, string> = {
   religious: "bg-amber-500/15 text-amber-800 dark:text-amber-300",
 };
 
+/** An icon per kind (PrimeIcons), next to the time off on the calendars. */
+export const KIND_ICON: Record<TimeOffKind, string> = {
+  vacation: "pi-palm",
+  sick: "pi-heart",
+  personal: "pi-user",
+  unpaid: "pi-wallet",
+  religious: "pi-star",
+};
+/** For time off whose kind the viewer may not see. */
+export const AWAY_ICON = "pi-sign-out";
+
 export const STATUS_LABEL: Record<TimeOffStatus, string> = {
   pending: "Waiting for approval",
   approved: "Approved",
