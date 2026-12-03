@@ -475,19 +475,25 @@ function DayList({ day, items, onOpen, hideEmpty = false }: { day: string; items
 }
 
 /** What opens when a thing on the calendar is clicked: its details, or the edit form when the person may change it. */
+/** What each type is called in its popup (time off says its own kind). */
+const TYPE_LABEL: Record<CalendarItem["type"], string> = {
+  holiday: "Public holiday",
+  religious: "Religious holiday",
+  "us-holiday": "US holiday",
+  blocked: "Blocked for time off",
+  birthday: "Birthday",
+  anniversary: "Work anniversary",
+  event: "Event",
+  google: "Google Calendar",
+  "time-off": "Time off",
+};
+
 function ItemModal({ item, eventTeams, onClose }: { item: CalendarItem; eventTeams: EventTeamOption[]; onClose: () => void }) {
   return (
     <>
       {!item.event && !item.holiday && (
         <Modal title={item.title} onClose={onClose}>
-          <p className="text-sm text-muted">{fmtRange(item.start, item.end)}</p>
-          {item.details?.length ? (
-            <ul className="space-y-1 text-sm">
-              {item.details.map((line, n) => (
-                <li key={n}>{line}</li>
-              ))}
-            </ul>
-          ) : null}
+          <ItemSummary item={item} />
           {item.type === "religious" && (
             <p className="text-xs text-muted">
               Not a day off for everyone. Celebrating it? Book it as a religious holiday under{" "}
@@ -516,6 +522,41 @@ function ItemModal({ item, eventTeams, onClose }: { item: CalendarItem; eventTea
         <Modal title="Edit event" onClose={onClose}>
           <EventForm event={item.event} teams={eventTeams} onDone={onClose} />
         </Modal>
+      )}
+    </>
+  );
+}
+
+/**
+ * The top of an item's popup, in the item's own colour and icon (as on the calendar): what it is and when, then
+ * the rest of its details.
+ */
+function ItemSummary({ item }: { item: CalendarItem }) {
+  // Time off starts its details with its kind ("Vacation", "Away"...): that becomes the label.
+  const timeOff = item.type === "time-off";
+  const label = timeOff ? (item.details?.[0] ?? TYPE_LABEL[item.type]) : TYPE_LABEL[item.type];
+  const rest = (timeOff ? item.details?.slice(1) : item.details) ?? [];
+  return (
+    <>
+      <div
+        className={`flex items-center gap-3 rounded-lg px-3 py-2.5 ${item.tone ?? TYPE_TONE[item.type]} ${
+          item.tentative ? "border border-dashed border-current/50" : ""
+        }`}
+      >
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-current/10">
+          <i className={`pi ${item.icon ?? TYPE_ICON[item.type]} text-base`} aria-hidden />
+        </span>
+        <span className="min-w-0">
+          <span className="block font-semibold">{label}</span>
+          <span className="block text-xs tabular-nums opacity-80">{fmtRange(item.start, item.end)}</span>
+        </span>
+      </div>
+      {rest.length > 0 && (
+        <ul className="space-y-1 text-sm">
+          {rest.map((line, n) => (
+            <li key={n}>{line}</li>
+          ))}
+        </ul>
       )}
     </>
   );
