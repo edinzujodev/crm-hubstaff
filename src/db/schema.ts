@@ -34,6 +34,8 @@ export const users = pgTable("users", {
   dashboardLayout: text("dashboard_layout").notNull().default("2"),
   // Set once the person's dashboard has been given its starter widgets, so removing them all stays removed.
   dashboardSeededAt: timestamp("dashboard_seeded_at", { withTimezone: true }),
+  // The columns the person switched off in the tasks list (their header labels), picked with the cog above it.
+  hiddenTaskColumns: jsonb("hidden_task_columns").$type<string[]>().notNull().default([]),
   // Profile details the person fills in themselves on /profile. All optional.
   jobTitle: text("job_title"),
   phone: text("phone"),

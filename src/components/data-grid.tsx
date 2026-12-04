@@ -4,7 +4,7 @@ import { Column } from "primereact/column";
 import { DataTable, type DataTableExpandedRows, type DataTableRowToggleEvent } from "primereact/datatable";
 import { usePathname, useSearchParams } from "next/navigation";
 import { OverlayPanel } from "primereact/overlaypanel";
-import { Children, isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Children, isValidElement, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { InputText } from "@/components/ui";
 
 export type GridRow = {
@@ -25,8 +25,16 @@ export type GridRow = {
   filter?: (string | string[] | null | undefined)[];
 };
 
-/** `filter`: the column gets a funnel in its header to show only some of its values. */
-export type GridHeader = string | { label: string; title?: string; align?: "right"; className?: string; filter?: boolean };
+/**
+ * `filter`: the column gets a funnel in its header to show only some of its values.
+ * `fixed`: the column can't be switched off with the column picker.
+ */
+export type GridHeader =
+  | string
+  | { label: string; title?: string; align?: "right"; className?: string; filter?: boolean; fixed?: boolean };
+
+/** Columns a person can switch off: the labels hidden now, and where to save a change. */
+export type GridColumns = { hidden: string[]; save: (hidden: string[]) => Promise<unknown> };
 
 const NONE = "(empty)";
 
@@ -89,6 +97,54 @@ function ColumnFilter({
   );
 }
 
+/** A cog that lists the columns: untick one to hide it. */
+function ColumnPicker({
+  labels,
+  hidden,
+  onChange,
+}: {
+  labels: string[];
+  hidden: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const panel = useRef<OverlayPanel>(null);
+  const flip = (l: string) => onChange(hidden.includes(l) ? hidden.filter((h) => h !== l) : [...hidden, l]);
+  const off = labels.filter((l) => hidden.includes(l)).length;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={(e) => panel.current?.toggle(e)}
+        className={`relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border hover:bg-foreground/5 ${off ? "text-primary" : "text-muted"}`}
+        aria-label={off ? `Columns (${off} hidden)` : "Columns"}
+        title={off ? `Columns (${off} hidden)` : "Columns"}
+      >
+        <i className="pi pi-cog text-sm" aria-hidden />
+      </button>
+      <OverlayPanel ref={panel} appendTo={typeof document === "undefined" ? undefined : document.body} pt={{ content: { className: "p-2" } }}>
+        <div className="w-52 text-sm">
+          <p className="px-2 pb-1 pt-0.5 text-xs font-medium text-muted">Columns</p>
+          {labels.map((l) => (
+            <label key={l} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 hover:bg-foreground/5">
+              <input type="checkbox" checked={!hidden.includes(l)} onChange={() => flip(l)} className="accent-current" />
+              <span className="min-w-0 flex-1 truncate">{l}</span>
+            </label>
+          ))}
+          {off > 0 && (
+            <button
+              type="button"
+              onClick={() => onChange(hidden.filter((h) => !labels.includes(h)))}
+              className="mt-1 w-full cursor-pointer rounded px-2 py-1.5 text-left text-xs font-medium text-primary hover:bg-foreground/5"
+            >
+              Show all
+            </button>
+          )}
+        </div>
+      </OverlayPanel>
+    </>
+  );
+}
+
 /** The visible text of a cell, so a column can be sorted and searched without every table spelling out its values. */
 function textOf(node: ReactNode): string {
   if (node === null || node === undefined || typeof node === "boolean") return "";
@@ -132,6 +188,7 @@ export function DataGrid({
   alwaysSearch,
   toolbar,
   pageSize = PAGE,
+  columns,
 }: {
   headers: GridHeader[];
   rows: GridRow[];
@@ -148,6 +205,8 @@ export function DataGrid({
   toolbar?: ReactNode;
   /** Rows per page; longer lists get a pager under them. */
   pageSize?: number;
+  /** Give it to put a cog in the search bar for switching columns off (remembered through `save`). */
+  columns?: GridColumns;
 }) {
   const [expanded, setExpanded] = useState<DataTableExpandedRows>({});
   const [query, setQuery] = useState("");
@@ -195,6 +254,23 @@ export function DataGrid({
     [headers, prepared, picked],
   );
   const active = Object.entries(picked).filter(([, v]) => v.length) as [string, string[]][];
+
+  // Columns switched off with the cog. Shown at once, saved in the background.
+  const labelOf = (h: GridHeader) => (typeof h === "string" ? h : h.label);
+  const [hidden, setHidden] = useState<string[]>(columns?.hidden ?? []);
+  const [, startSaving] = useTransition();
+  const hideable = columns
+    ? headers.filter((h) => labelOf(h) !== "" && !(typeof h !== "string" && h.fixed)).map(labelOf)
+    : [];
+  const isHidden = (h: GridHeader) => hideable.includes(labelOf(h)) && hidden.includes(labelOf(h));
+  const changeHidden = (next: string[]) => {
+    setHidden(next);
+    // A hidden column's filter would keep removing rows nobody can see why: it goes too.
+    setPicked((p) => Object.fromEntries(Object.entries(p).filter(([i]) => !next.includes(labelOf(headers[Number(i)] ?? "")))));
+    startSaving(async () => {
+      await columns?.save(next);
+    });
+  };
 
   // A row that disappears after an action (finish, delete, ...) is kept for a moment as a "ghost" that fades and
   // collapses, so the removal can be seen. Changing the list itself (another tab, filter or page) shows no ghosts.
@@ -269,6 +345,7 @@ export function DataGrid({
               {shown.length === rows.length ? `${rows.length} rows` : `${shown.length - ghosts.length} of ${rows.length}`}
             </span>
           )}
+          {columns && hideable.length > 0 && <ColumnPicker labels={hideable} hidden={hidden} onChange={changeHidden} />}
         </div>
       )}
       <DataTable
@@ -297,6 +374,7 @@ export function DataGrid({
         {expandable && <Column expander={(row: GridRow) => !!row.details} style={{ width: "3rem" }} />}
         {headers.map((h, i) => {
           const header = typeof h === "string" ? { label: h } : h;
+          if (isHidden(h)) return null;
           return (
             <Column
               key={i}
