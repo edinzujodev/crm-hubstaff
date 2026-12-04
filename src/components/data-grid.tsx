@@ -160,7 +160,7 @@ function ColumnPicker({
         ref={button}
         type="button"
         onClick={(e) => panel.current?.toggle(e)}
-        className={`relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border hover:bg-foreground/5 ${off ? "text-primary" : "text-muted"}`}
+        className={`flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded hover:bg-foreground/10 ${off ? "text-primary" : "text-muted"}`}
         aria-label={off ? `Columns (${off} hidden)` : "Columns"}
         title={off ? `Columns (${off} hidden)` : "Columns"}
       >
@@ -355,6 +355,11 @@ export function DataGrid({
   );
   const searchable = !plain && !noHeader && (alwaysSearch || rows.length > 8);
 
+  const picker =
+    columns && hideable.length > 0 && !noHeader ? (
+      <ColumnPicker labels={hideable} hidden={hidden} onChange={changeHidden} />
+    ) : null;
+
   const toggle = (key: string | number) =>
     setExpanded((cur) => {
       const next = { ...cur };
@@ -390,7 +395,6 @@ export function DataGrid({
               {shown.length === rows.length ? `${rows.length} rows` : `${shown.length - ghosts.length} of ${rows.length}`}
             </span>
           )}
-          {columns && hideable.length > 0 && <ColumnPicker labels={hideable} hidden={hidden} onChange={changeHidden} />}
         </div>
       )}
       <DataTable
@@ -446,8 +450,14 @@ export function DataGrid({
             />
           );
         })}
-        {hasActions && (
+        {/* The last column holds the row buttons, and the column picker in its header. */}
+        {(hasActions || picker) && (
           <Column
+            columnKey="actions"
+            header={picker ?? undefined}
+            // The cog sits at the far right edge, however wide this column ends up.
+            alignHeader="right"
+            pt={{ headerContent: { className: "justify-end w-full pr-2" } }}
             body={(row: GridRow & { _leaving?: boolean }) => {
               const buttons = <div className="flex items-center justify-end gap-2">{row.actions}</div>;
               return row._leaving ? <GhostCell>{buttons}</GhostCell> : buttons;
