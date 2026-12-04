@@ -2,7 +2,7 @@ import { and, asc, eq, gte, inArray, isNull, lte, ne, or } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { CalendarItem } from "@/components/hr-calendar";
 import type { Auth } from "@/lib/auth";
-import { fmtRange, ymd } from "@/lib/days";
+import { addDays, fmtRange, fmtShortDay, isWeekend, ymd } from "@/lib/days";
 import { blockedBetween, holidaysBetween, sameMeaning } from "@/lib/holidays";
 import { AWAY_ICON, canManagePerson, KIND_ICON, KIND_LABEL, KIND_TONE, statusLabel, type TimeOffKind, type TimeOffStatus } from "@/lib/time-off";
 import { describeRepeat, occurrences } from "@/lib/recurrence";
@@ -167,26 +167,44 @@ export async function companyCalendar(auth: Auth, from: string, to: string, team
     });
   }
 
+  // Birthdays and work anniversaries on a weekend move to the next working day (past a public day off too), with a
+  // note saying when they really are. One on the weekend just before `from` can land inside the range, so the
+  // years start from a few days earlier.
+  const dayOff = new Set(holidays.filter((h) => h.region !== "us" && h.dayOff).map((h) => h.date));
+  const shown = (day: string) => {
+    if (!isWeekend(day)) return { day, note: "" };
+    let next = addDays(day, 1);
+    while (isWeekend(next) || dayOff.has(next)) next = addDays(next, 1);
+    return { day: next, note: `It is on ${fmtShortDay(day)}, a weekend day: shown on the next working day.` };
+  };
+  const years = new Set([Number(addDays(from, -3).slice(0, 4)), Number(to.slice(0, 4))]);
   for (const u of users) {
     if (!inScope(u)) continue;
-    for (const y of new Set([Number(from.slice(0, 4)), Number(to.slice(0, 4))])) {
+    for (const y of years) {
       if (u.birthDate) {
-        const day = sameDayIn(y, u.birthDate);
+        const { day, note } = shown(sameDayIn(y, u.birthDate));
         if (day >= from && day <= to) {
-          items.push({ key: `b-${u.id}-${y}`, type: "birthday", start: day, end: day, title: `${u.name}'s birthday`, details: ["🎂 Say happy birthday!"] });
+          items.push({
+            key: `b-${u.id}-${y}`,
+            type: "birthday",
+            start: day,
+            end: day,
+            title: `${u.name}'s birthday`,
+            details: ["🎂 Say happy birthday!", note].filter(Boolean),
+          });
         }
       }
       if (u.startedOn) {
-        const day = sameDayIn(y, u.startedOn);
-        const years = y - Number(u.startedOn.slice(0, 4));
-        if (years > 0 && day >= from && day <= to) {
+        const { day, note } = shown(sameDayIn(y, u.startedOn));
+        const count = y - Number(u.startedOn.slice(0, 4));
+        if (count > 0 && day >= from && day <= to) {
           items.push({
             key: `a-${u.id}-${y}`,
             type: "anniversary",
             start: day,
             end: day,
-            title: `${u.name} · ${years} ${years === 1 ? "year" : "years"}`,
-            details: [`${years} ${years === 1 ? "year" : "years"} at the company.`],
+            title: `${u.name} · ${count} ${count === 1 ? "year" : "years"}`,
+            details: [`${count} ${count === 1 ? "year" : "years"} at the company.`, note].filter(Boolean),
           });
         }
       }
