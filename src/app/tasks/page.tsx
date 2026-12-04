@@ -52,22 +52,14 @@ import { hoursUntilDue, timeLeftLabel, urgencyOf } from "@/lib/urgency";
 const TITLE_MAX = 50;
 const repeatLabel = { weekly: "Weekly", monthly: "Monthly" } as const;
 
-/** W weekly, M monthly, O one-time: a small coloured letter, with the full word on hover. */
+/** W weekly, M monthly, O one-time: a small grey letter, with the full word on hover. */
 function TypeChip({ repeat }: { repeat: "weekly" | "monthly" | null }) {
-  const [letter, word, tone] =
-    repeat === "weekly"
-      ? ["W", "Weekly", "bg-sky-500/15 text-sky-700 dark:text-sky-300"]
-      : repeat === "monthly"
-        ? [
-            "M",
-            "Monthly",
-            "bg-violet-500/15 text-violet-700 dark:text-violet-300",
-          ]
-        : ["O", "One-time", "bg-black/5 text-muted dark:bg-white/10"];
+  const [letter, word] =
+    repeat === "weekly" ? ["W", "Weekly"] : repeat === "monthly" ? ["M", "Monthly"] : ["O", "One-time"];
   return (
     <span
       title={word}
-      className={`inline-flex h-6 w-6 items-center justify-center rounded-md text-xs font-semibold ${tone}`}
+      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-black/5 text-xs font-semibold text-muted dark:bg-white/10"
     >
       {letter}
       <span className="sr-only"> {word}</span>
