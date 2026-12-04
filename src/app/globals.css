@@ -391,6 +391,10 @@ html[data-theme="blue"] .p-button.p-button-text:not(:disabled):hover {
 .p-datatable .p-datatable-tbody > tr.row-approaching:hover > td {
   background: rgb(245 158 11 / 0.13);
 }
+/* Every other row lights up a little under the pointer (the coloured rows above darken their own colour). */
+.p-datatable .p-datatable-tbody > tr:not(.row-critical, .row-approaching, .p-datatable-emptymessage, .p-datatable-row-expansion):hover > td {
+  background: rgb(113 113 122 / 0.08);
+}
 
 
 /* Tabs: a tighter gap between the label and the line, and a clearly marked active tab. */
