@@ -17,15 +17,6 @@ import { companyCalendar, myTeamIds } from "@/lib/hr-calendar";
 
 type View = "month" | "week" | "day";
 
-function Legend({ tone, label }: { tone: string; label: string }) {
-  return (
-    <span className="flex items-center gap-1.5">
-      <span className={`h-2.5 w-2.5 rounded-sm ${tone}`} aria-hidden />
-      {label}
-    </span>
-  );
-}
-
 const mondayOf = (d: string) => addDays(d, -((weekday(d) + 6) % 7));
 /** The next (or previous) working day. */
 const stepDay = (d: string, n: 1 | -1) => {
@@ -157,22 +148,21 @@ async function CalendarContent({ params }: { params: Promise<{ m?: string; v?: s
         items={shown}
         eventTeams={[]}
         perCell={5}
-        legend={
-          <>
-            <Legend tone="bg-teal-500/40" label="Google Calendar" />
-            <Legend tone="bg-sky-500/40" label="Vacation" />
-            <Legend tone="bg-pink-500/40" label="Sick leave" />
-            <Legend tone="bg-violet-500/40" label="Personal day" />
-            <Legend tone="bg-zinc-500/40" label="Unpaid leave / away" />
-            <Legend tone="bg-primary" label="Event" />
-            <Legend tone="bg-emerald-500/40" label="Public holiday" />
-            <Legend tone="bg-amber-500/40" label="Religious holiday" />
-            <Legend tone="bg-blue-500/40" label="US holiday" />
-            <Legend tone="bg-fuchsia-500/40" label="Birthday" />
-            <Legend tone="bg-indigo-500/40" label="Work anniversary" />
-            <Legend tone="bg-red-500/40" label="Blocked for time off" />
-          </>
-        }
+        // Click an entry to hide (or show again) that kind of entry.
+        filters={[
+          { group: "google", tone: "bg-teal-500/40", label: "Google Calendar" },
+          { group: "vacation", tone: "bg-sky-500/40", label: "Vacation" },
+          { group: "sick", tone: "bg-pink-500/40", label: "Sick leave" },
+          { group: "personal", tone: "bg-violet-500/40", label: "Personal day" },
+          { group: "away", tone: "bg-zinc-500/40", label: "Unpaid leave / away" },
+          { group: "event", tone: "bg-primary", label: "Event" },
+          { group: "holiday", tone: "bg-emerald-500/40", label: "Public holiday" },
+          { group: "religious", tone: "bg-amber-500/40", label: "Religious holiday" },
+          { group: "us-holiday", tone: "bg-blue-500/40", label: "US holiday" },
+          { group: "birthday", tone: "bg-fuchsia-500/40", label: "Birthday" },
+          { group: "anniversary", tone: "bg-indigo-500/40", label: "Work anniversary" },
+          { group: "blocked", tone: "bg-red-500/40", label: "Blocked for time off" },
+        ]}
       />
     </PendingFrame>
   );

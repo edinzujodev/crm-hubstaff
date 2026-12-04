@@ -26,6 +26,8 @@ export type CalendarItem = {
   icon?: string;
   /** Events: who they are for, the whole company or a team (with its name). */
   audience?: { team: boolean; label: string };
+  /** Its entry in the legend filters, when not its type (time off goes by kind: "vacation", "sick", "away"...). */
+  group?: string;
   /** Set when the signed-in person may edit this event. */
   event?: EventData;
   /** Set when the signed-in person may edit this holiday (super admins). */
@@ -44,6 +46,67 @@ function Audience({ audience }: { audience: NonNullable<CalendarItem["audience"]
       <i className={`pi ${audience.team ? "pi-users" : "pi-globe"} shrink-0 text-[8px]`} aria-hidden />
       <span className="truncate">{audience.label}</span>
     </span>
+  );
+}
+
+/** A legend entry that can be clicked to hide (or show again) what it stands for. */
+export type LegendFilter = { group: string; tone: string; label: string };
+const groupOf = (i: CalendarItem) => i.group ?? i.type;
+const HIDDEN_KEY = "calendar_hidden";
+
+/** The legend as toggles: a click hides that kind of entry on the calendar, another click shows it again. Remembered in this browser. */
+function useHiddenGroups() {
+  const [hidden, setHidden] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? "[]");
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- read once after mount, so the server render matches
+      if (Array.isArray(saved)) setHidden(saved.filter((g) => typeof g === "string"));
+    } catch {}
+  }, []);
+  const toggle = (group: string) =>
+    setHidden((h) => {
+      const next = h.includes(group) ? h.filter((g) => g !== group) : [...h, group];
+      try {
+        localStorage.setItem(HIDDEN_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  const showAll = () => {
+    setHidden([]);
+    try {
+      localStorage.removeItem(HIDDEN_KEY);
+    } catch {}
+  };
+  return { hidden, toggle, showAll };
+}
+
+function FilterLegend({ filters, hidden, toggle, showAll }: { filters: LegendFilter[]; hidden: string[]; toggle: (g: string) => void; showAll: () => void }) {
+  const anyHidden = filters.some((f) => hidden.includes(f.group));
+  return (
+    <>
+      {filters.map((f) => {
+        const off = hidden.includes(f.group);
+        return (
+          <button
+            key={f.group}
+            type="button"
+            onClick={() => toggle(f.group)}
+            aria-pressed={!off}
+            title={off ? `Show ${f.label.toLowerCase()}` : `Hide ${f.label.toLowerCase()}`}
+            className={`-mx-1.5 -my-1 flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 hover:bg-foreground/5 hover:text-foreground ${off ? "line-through opacity-50" : ""}`}
+          >
+            <span className={`h-2.5 w-2.5 rounded-sm ${off ? "border border-current bg-transparent" : f.tone}`} aria-hidden />
+            {f.label}
+          </button>
+        );
+      })}
+      {anyHidden && (
+        <button type="button" onClick={showAll} className="ml-auto cursor-pointer font-medium text-primary hover:underline">
+          Show all
+        </button>
+      )}
+    </>
   );
 }
 
@@ -77,9 +140,10 @@ export function HrCalendar({
   first,
   last,
   today,
-  items,
+  items: allItems,
   eventTeams,
   legend,
+  filters,
   perCell = 2,
   view = "month",
   fill = false,
@@ -96,11 +160,20 @@ export function HrCalendar({
   items: CalendarItem[];
   /** Where the person may add events; empty when they can't add any. */
   eventTeams: EventTeamOption[];
-  legend: React.ReactNode;
+  legend?: React.ReactNode;
+  /** In place of `legend`: a legend whose entries hide or show their kind of entry when clicked. */
+  filters?: LegendFilter[];
   /** How many things a day shows before "+N more". */
   perCell?: number;
 }) {
   const MAX_IN_CELL = perCell;
+  const { hidden, toggle, showAll } = useHiddenGroups();
+  const items = filters ? allItems.filter((i) => !hidden.includes(groupOf(i))) : allItems;
+  const legendRow = (
+    <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-t border-border px-4 py-3 text-xs text-muted">
+      {filters ? <FilterLegend filters={filters} hidden={hidden} toggle={toggle} showAll={showAll} /> : legend}
+    </div>
+  );
   const [open, setOpen] = useState<CalendarItem | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   // Everything on a day with more than fits in its cell.
@@ -159,7 +232,7 @@ export function HrCalendar({
         <div className={`border-t border-border ${fill ? "flex min-h-0 flex-1 flex-col" : ""}`}>
           <TimeGrid days={[first]} timedOn={(d) => on(d).filter(isTimed)} today={today} onOpen={openItem} detailed fill={fill} />
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-t border-border px-4 py-3 text-xs text-muted">{legend}</div>
+        {legendRow}
         {open && <ItemModal item={open} eventTeams={eventTeams} onClose={close} />}
       </div>
     );
@@ -262,7 +335,7 @@ export function HrCalendar({
         {!days.some((d) => inMonth(d) && on(d).length) && <li className="px-4 py-6 text-sm text-muted">Nothing this month.</li>}
       </ol>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-t border-border px-4 py-3 text-xs text-muted">{legend}</div>
+      {legendRow}
 
       {more && (
         <Modal title={fmtShortDay(more.day)} onClose={close}>

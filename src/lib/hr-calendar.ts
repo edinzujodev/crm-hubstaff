@@ -155,6 +155,8 @@ export async function companyCalendar(auth: Auth, from: string, to: string, team
       title: `${t.name} · ${kind ? KIND_LABEL[kind] : "Away"}${t.halfDay ? " (½)" : ""}`,
       tone: kind ? KIND_TONE[kind] : "bg-zinc-500/15 text-zinc-700 dark:text-zinc-300",
       icon: kind ? KIND_ICON[kind] : AWAY_ICON,
+      // Its line in the legend: unpaid leave goes with "away", a religious holiday off with the religious holidays.
+      group: !kind || kind === "unpaid" ? "away" : kind,
       tentative: t.status === "pending",
       details: [
         kind ? KIND_LABEL[kind] : "Away",
