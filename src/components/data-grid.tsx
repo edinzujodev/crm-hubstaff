@@ -458,6 +458,8 @@ export function DataGrid({
             // The cog sits at the far right edge, however wide this column ends up.
             alignHeader="right"
             pt={{ headerContent: { className: "justify-end w-full pr-2" } }}
+            // Pinned to the right edge, so the cog stays in view when the table is wider than the page and scrolls.
+            headerClassName={picker ? "sticky right-0 z-[1] shadow-[-8px_0_8px_-8px_rgb(0_0_0/0.2)]" : undefined}
             body={(row: GridRow & { _leaving?: boolean }) => {
               const buttons = <div className="flex items-center justify-end gap-2">{row.actions}</div>;
               return row._leaving ? <GhostCell>{buttons}</GhostCell> : buttons;
