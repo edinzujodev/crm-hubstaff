@@ -121,8 +121,8 @@ export function Toaster() {
             <span className="font-medium">{truncate(notice.title, 50)}</span>{" "}
             was moved to{" "}
             {notice.inReview ? (
-              <Link className="underline" href="/tasks">
-                Open tasks
+              <Link className="underline" href="/tasks?show=review">
+                On review
               </Link>
             ) : (
               <Link className="underline" href="/tasks?show=completed">

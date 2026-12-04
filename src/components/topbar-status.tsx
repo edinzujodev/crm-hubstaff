@@ -77,7 +77,7 @@ export async function TopbarStatus() {
         {critical ? `${critical} critical` : "Nothing critical"}
       </Link>
       <Link
-        href={reviewMine ? "/tasks?scope=team" : "/tasks"}
+        href={reviewMine || reviewTotal ? "/tasks?show=review" : "/tasks"}
         className={`${pill} ${reviewMine ? "border-amber-500/60 bg-amber-500/10 text-amber-700 dark:text-amber-400" : "text-muted"}`}
         title="Completed tasks waiting for the team lead's check"
       >

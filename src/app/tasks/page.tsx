@@ -74,10 +74,14 @@ function StatusLabel({ status }: { status: TaskStatus }) {
   );
 }
 
+/** How often a task repeats, in a word. */
+const repeatWord = (repeat: "weekly" | "monthly" | null) =>
+  repeat === "weekly" ? "Weekly" : repeat === "monthly" ? "Monthly" : "One-time";
+
 /** W weekly, M monthly, O one-time: a small grey letter, with the full word on hover. */
 function TypeChip({ repeat }: { repeat: "weekly" | "monthly" | null }) {
-  const [letter, word] =
-    repeat === "weekly" ? ["W", "Weekly"] : repeat === "monthly" ? ["M", "Monthly"] : ["O", "One-time"];
+  const word = repeatWord(repeat);
+  const letter = word[0];
   return (
     <span
       title={word}
@@ -366,6 +370,7 @@ async function TaskList({
   };
   const tabs = [
     "open",
+    "review",
     "completed",
     "critical",
     "recurring",
@@ -379,11 +384,13 @@ async function TaskList({
     asked && !(isWorker && managerOnly.includes(asked)) ? asked : "open";
   const matches = {
     // A repeat copy waiting for its start date stays out of the open lists until then.
-    // Not started, started and waiting for review are all open: the Status column tells them apart.
+    // Not started and started are open: the Status column tells them apart. Waiting for review has its own tab.
     open: ({ task }: Row) =>
       !task.deletedAt &&
       task.status !== "done" &&
+      task.status !== "review" &&
       !(task.startDate && task.startDate > today),
+    review: ({ task }: Row) => !task.deletedAt && task.status === "review",
     blocked: ({ task }: Row) => !task.deletedAt && task.status !== "done" && !!task.blockedAt,
     critical: (row: Row) =>
       !row.task.deletedAt &&
@@ -395,6 +402,7 @@ async function TaskList({
   };
   const counts: Record<Tab, number> = {
     open: inScope.filter(matches.open).length,
+    review: inScope.filter(matches.review).length,
     blocked: inScope.filter(matches.blocked).length,
     critical: inScope.filter(matches.critical).length,
     recurring: series.filter((s) => s.repeat).length,
@@ -404,6 +412,7 @@ async function TaskList({
   const taskTabs = (
     [
       ["open", "Open"],
+      ["review", "On review"],
       ["completed", "Completed"],
       ["critical", "Critical"],
       ["recurring", "Recurring"],
@@ -580,6 +589,7 @@ async function TaskList({
             columns={{ hidden: me.hiddenTaskColumns ?? [], save: saveHiddenTaskColumns }}
             headers={[
               { label: "Task", fixed: true },
+              { label: "Type", filter: true },
               { label: "Status", filter: true },
               ...(showReview ? [{ label: "Review", filter: true }] : []),
               ...(isWorker ? [] : [{ label: "Assignee", filter: true }]),
@@ -664,6 +674,7 @@ async function TaskList({
                   // What the column filters offer.
                   filter: [
                     undefined,
+                    repeatWord(task.repeat),
                     STATUS[task.status][0],
                     ...(showReview
                       ? [
@@ -681,6 +692,7 @@ async function TaskList({
                   ],
                   sort: [
                     task.title,
+                    repeatWord(task.repeat),
                     STATUS_ORDER[task.status],
                     ...(showReview ? [task.reviewResult ?? ""] : []),
                     ...(isWorker ? [] : [assigneeName ?? ""]),
@@ -691,10 +703,7 @@ async function TaskList({
                     ...(tab === "completed" ? [task.doneAt?.toISOString() ?? ""] : []),
                   ],
                   cells: [
-                    // W weekly, M monthly, O one-time, on the left of the name.
-                    <div key="title" className="flex items-start gap-2">
-                      <TypeChip repeat={task.repeat} />
-                      <div className="min-w-0">
+                    <div key="title" className="min-w-0">
                       <Link
                         href={`/tasks/${task.id}`}
                         className="font-medium hover:underline"
@@ -724,8 +733,9 @@ async function TaskList({
                           {truncate(task.title, TITLE_MAX)}
                         </p>
                       )}
-                      </div>
                     </div>,
+                    // W weekly, M monthly, O one-time.
+                    <TypeChip key="type" repeat={task.repeat} />,
                     <StatusLabel key="status" status={task.status} />,
                     ...(showReview
                       ? [
