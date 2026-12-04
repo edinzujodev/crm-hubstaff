@@ -30,6 +30,7 @@ import { assignableUsers, canManageTask, pageGuard, taskScope } from "@/lib/auth
 import { canReviewTask } from "@/lib/review";
 import { ReviewActions } from "@/components/review-actions";
 import { NextPeriodButton } from "@/components/next-period-button";
+import { saveHiddenTaskColumns } from "./columns-action";
 import {
   fmtDateTime,
   fmtDay,
@@ -576,8 +577,9 @@ async function TaskList({
               ) : undefined
             }
             empty="No tasks here."
+            columns={{ hidden: me.hiddenTaskColumns ?? [], save: saveHiddenTaskColumns }}
             headers={[
-              "Task",
+              { label: "Task", fixed: true },
               { label: "Status", filter: true },
               ...(showReview ? [{ label: "Review", filter: true }] : []),
               ...(isWorker ? [] : [{ label: "Assignee", filter: true }]),

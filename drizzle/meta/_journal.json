@@ -288,6 +288,13 @@
       "when": 1796117629512,
       "tag": "0040_drop_two_step",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796388620359,
+      "tag": "0041_task_columns",
+      "breakpoints": true
     }
   ]
 }

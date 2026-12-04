@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "hidden_task_columns" jsonb DEFAULT '[]'::jsonb NOT NULL;
