@@ -33,7 +33,7 @@ import { blockedMs } from "@/lib/blocks";
 import { getTaskReport, type SessionFlag } from "@/lib/report";
 
 const endReasonLabel = {
-  finished: "Finished",
+  finished: "Task completed",
   switched: "Switched task",
   auto_closed: "Auto-closed",
 } as const;
@@ -411,7 +411,7 @@ async function TaskDetail({
         <InfoItem icon="pi-plus-circle" label="Created">
           {fmtDateTime(task.createdAt, tz)}
         </InfoItem>
-        <InfoItem icon="pi-check" label="Finished">
+        <InfoItem icon="pi-check" label="Completed on">
           {task.status === "done" && task.doneAt ? fmtDateTime(task.doneAt, tz) : "—"}
         </InfoItem>
         <InfoItem icon="pi-clock" label="Hubstaff">
@@ -453,7 +453,7 @@ async function TaskDetail({
           </p>
           <p className="whitespace-pre-wrap">{task.reviewNote}</p>
           <p className="text-xs text-muted">
-            Fix it and press Finish again to send it for review.
+            Fix it and press Complete again to send it for review.
           </p>
         </div>
       )}
@@ -550,7 +550,7 @@ async function TaskDetail({
                   empty="No sessions yet. Click Start to begin."
                   headers={[
                     "Who",
-                    "Start → Finish",
+                    "Start → End",
                     { label: "Session length", align: "right" },
                     { label: "Tracked in Hubstaff", align: "right" },
                     "Notes",
@@ -708,7 +708,7 @@ async function TaskDetail({
                           {b.unblockedAt
                             ? `Unblocked ${fmtDateTime(b.unblockedAt, tz)}${b.unblockedById ? ` by ${blockUsers.get(b.unblockedById) ?? "someone"}` : ""}`
                             : task.status === "done"
-                              ? "Ended when the task was finished"
+                              ? "Ended when the task was completed"
                               : "Still blocked"}
                         </p>
                       </li>

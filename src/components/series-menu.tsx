@@ -41,7 +41,7 @@ export function SeriesMenu({
         <Modal title="Edit recurring task" onClose={close}>
           <p className="mb-3 text-xs text-muted">
             Title and client change on every copy, past and future. Assignee and the repeat settings change on every
-            copy that is not finished, and on the ones made later. The due date is this copy&apos;s; later copies follow it.
+            copy that is not completed, and on the ones made later. The due date is this copy&apos;s; later copies follow it.
           </p>
           <EditForm task={task} clients={clients} users={users} projects={projects} onDone={close} series />
         </Modal>

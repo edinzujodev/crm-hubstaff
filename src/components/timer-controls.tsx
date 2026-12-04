@@ -87,7 +87,7 @@ export function TimerControls({ taskId, title, lockedTo, done, runningSince, oth
       const res = await setTaskStatus(taskId, "done");
       if (!res.ok) return setMessage({ tone: "error", text: res.error });
       setNextId(res.data.nextTaskId);
-      setMessage({ tone: "ok", text: res.data.inReview ? "Sent to your team lead for review." : "Task finished." });
+      setMessage({ tone: "ok", text: res.data.inReview ? "Sent to your team lead for review." : "Task completed." });
       notifyFinished({ taskId, title, ...res.data });
     });
 
@@ -130,7 +130,7 @@ export function TimerControls({ taskId, title, lockedTo, done, runningSince, oth
           </Button>
         )}
         <Button size="small" onClick={onFinishTask} disabled={pending || done} severity="success" outlined>
-          Finish
+          Complete
         </Button>
       </div>
       {message && !compact && (

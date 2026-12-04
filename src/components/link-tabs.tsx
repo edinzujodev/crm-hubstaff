@@ -11,7 +11,7 @@ const ICONS: Record<string, string> = {
   "In progress": "pi-play",
   Critical: "pi-exclamation-triangle",
   Recurring: "pi-refresh",
-  Finished: "pi-check-circle",
+  Completed: "pi-check-circle",
   Deleted: "pi-trash",
   All: "pi-list",
   Unread: "pi-envelope",

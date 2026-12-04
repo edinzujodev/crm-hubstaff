@@ -7,5 +7,5 @@ export const TASK_HIDEABLE_COLUMNS = [
   "Project",
   "Created",
   "Due",
-  "Finished",
+  "Completed on",
 ] as const;

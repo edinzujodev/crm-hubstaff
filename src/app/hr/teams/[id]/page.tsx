@@ -82,7 +82,7 @@ async function TeamDetail({ params }: { params: Promise<{ id: string }> }) {
           Waiting for review <span className="tabular-nums text-sm font-normal text-muted">{toReview.length}</span>
         </h2>
         {toReview.length === 0 ? (
-          <p className="text-sm text-muted">Nothing to review. Finished tasks from {leader?.name ?? "the team"}&apos;s team land here.</p>
+          <p className="text-sm text-muted">Nothing to review. Completed tasks from {leader?.name ?? "the team"}&apos;s team land here.</p>
         ) : (
           <ul className="divide-y divide-border">
             {toReview.map(({ task, assigneeName }) => (

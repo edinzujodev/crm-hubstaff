@@ -178,7 +178,7 @@ function TaskForm({
           <>
             <p className="text-xs text-muted">
               The next one is created automatically, due one {repeat === "weekly" ? "week" : "month"} later, and shows
-              up when its time comes, even if this one is not finished.
+              up when its time comes, even if this one is not completed.
             </p>
             <RepeatShowFields repeat={repeat} show={show} lead={lead} onShow={setShow} onLead={setLead} />
           </>
@@ -233,7 +233,7 @@ function TaskForm({
           />
         </label>
         <p className="text-xs text-muted">
-          The task can be finished without ticking every item; finishing does not tick them for you.
+          The task can be completed without ticking every item; completing it does not tick them for you.
         </p>
       </fieldset>
 

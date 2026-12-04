@@ -21,7 +21,7 @@ import { KIND_LABEL } from "@/lib/project-kind";
 import { nextHidden, periodLabel, upcomingCopies } from "@/lib/recurring";
 import { getSeries } from "@/lib/series";
 
-const statusLabel = { todo: "Open", in_progress: "In progress", review: "On review", done: "Done" } as const;
+const statusLabel = { todo: "Open", in_progress: "In progress", review: "On review", done: "Completed" } as const;
 
 /** A recurring task as a whole, laid out like a single task: header, facts, then tabs. */
 async function SeriesDetail({
@@ -156,7 +156,7 @@ async function SeriesDetail({
               )}
               <DataGrid
                 flush
-                headers={["Period", "Due", "Status", "Assignee", "Finished", "Time"]}
+                headers={["Period", "Due", "Status", "Assignee", "Completed on", "Time"]}
                 rows={rows.map((o) => ({
                   key: o.id,
                   cells: [
@@ -214,7 +214,7 @@ async function SeriesDetail({
           {tab === "time" && (
             <section className="grid gap-3 sm:grid-cols-3">
               <div className="card p-4">
-                <p className="text-xs text-muted">Done</p>
+                <p className="text-xs text-muted">Completed</p>
                 <p className="mt-1 text-2xl tabular-nums">
                   {summary.done} <span className="text-base text-muted">of {summary.occurrences}</span>
                 </p>
@@ -224,7 +224,7 @@ async function SeriesDetail({
                 <p className="mt-1 text-2xl tabular-nums">{fmtDuration(summary.trackedSeconds)}</p>
               </div>
               <div className="card p-4">
-                <p className="text-xs text-muted">Average per finished one</p>
+                <p className="text-xs text-muted">Average per completed one</p>
                 <p className="mt-1 text-2xl tabular-nums">{doneOnes.length ? fmtDuration(average) : "—"}</p>
               </div>
             </section>

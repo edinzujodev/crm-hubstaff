@@ -102,7 +102,7 @@ export function Toaster() {
         >
           <div className="flex items-start justify-between gap-3">
             <p className="font-medium text-emerald-700 dark:text-emerald-400">
-              {notice.inReview ? "✓ Sent for review" : "✓ Task finished"}
+              {notice.inReview ? "✓ Sent for review" : "✓ Task completed"}
             </p>
             <Button
               type="button"
@@ -125,8 +125,8 @@ export function Toaster() {
                 Open tasks
               </Link>
             ) : (
-              <Link className="underline" href="/tasks?show=finished">
-                Done
+              <Link className="underline" href="/tasks?show=completed">
+                Completed
               </Link>
             )}
             .

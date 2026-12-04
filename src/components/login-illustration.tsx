@@ -1,7 +1,7 @@
-/** The login page's picture: a task list (Open, In progress, Finished) on a stand. The old one is in login-illustration.old.tsx. */
+/** The login page's picture: a task list (Open, In progress, Completed) on a stand. The old one is in login-illustration.old.tsx. */
 export function LoginIllustration({ className }: { className?: string }) {
   return (
-    <svg viewBox="30 210 470 350" fontFamily="Inter, system-ui, sans-serif" className={className} role="img" aria-label="A task list with open, in-progress and finished tasks">
+    <svg viewBox="30 210 470 350" fontFamily="Inter, system-ui, sans-serif" className={className} role="img" aria-label="A task list with open, in-progress and completed tasks">
     <defs><clipPath id="login-board-clip"><rect x="95" y="239" width="334" height="200" rx="8"/></clipPath><filter id="login-board-shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="10" stdDeviation="12" floodColor="#000" floodOpacity="0.35"/></filter></defs>
     <ellipse cx="255" cy="543" rx="165" ry="11" fill="#1a1a1d"/>
     <rect x="182" y="440" width="9" height="100" rx="4.5" fill="#e4e5e8"/><rect x="330" y="440" width="9" height="100" rx="4.5" fill="#e4e5e8"/>
@@ -12,7 +12,7 @@ export function LoginIllustration({ className }: { className?: string }) {
     <g clipPath="url(#login-board-clip)">
     <text x="105" y="253" fontSize="7.5" fontWeight="600" fill="#1c1c1f">Open <tspan fill="#8a8f98" fontWeight="500">8</tspan></text>
     <text x="143" y="253" fontSize="7.5" fontWeight="500" fill="#6b7079">In progress <tspan fill="#a2a6ad">10</tspan></text>
-    <text x="207" y="253" fontSize="7.5" fontWeight="500" fill="#6b7079">Finished <tspan fill="#a2a6ad">15</tspan></text>
+    <text x="207" y="253" fontSize="7.5" fontWeight="500" fill="#6b7079">Completed <tspan fill="#a2a6ad">15</tspan></text>
     <line x1="95" y1="259.5" x2="429" y2="259.5" stroke="#eceef1"/>
     <line x1="105" y1="258.5" x2="131" y2="258.5" stroke="#1c1c1f" strokeWidth="1.5"/>
     <rect x="372" y="244" width="47" height="12" rx="6" fill="#fde8ec" stroke="#f4b6c1"/>

@@ -17,7 +17,7 @@ export function ReviewActions({ taskId, title }: { taskId: number; title: string
     start(async () => {
       const res = await approveTask(taskId);
       setError(res.ok ? null : res.error);
-      if (res.ok) notify({ message: "Task approved", detail: title, link: { href: "/tasks?show=finished", label: "Open Finished" } });
+      if (res.ok) notify({ message: "Task approved", detail: title, link: { href: "/tasks?show=completed", label: "Open Completed" } });
     });
   const submitDeny = () =>
     start(async () => {

@@ -58,9 +58,9 @@ const STATUS: Record<TaskStatus, [string, string]> = {
   todo: ["Open", "bg-zinc-400"],
   in_progress: ["In progress", "bg-sky-500"],
   review: ["On review", "bg-violet-500"],
-  done: ["Finished", "bg-emerald-500"],
+  done: ["Completed", "bg-emerald-500"],
 };
-/** Sorting the Status column: from not started to finished. */
+/** Sorting the Status column: from not started to completed. */
 const STATUS_ORDER: Record<TaskStatus, string> = { todo: "1", in_progress: "2", review: "3", done: "4" };
 
 /** Where the task is: a coloured dot and its name. */
@@ -126,7 +126,7 @@ function SeriesTable({
         "Task",
         "Client",
         "Repeats",
-        { label: "Done", align: "right" },
+        { label: "Completed", align: "right" },
         { label: "Total time", align: "right" },
         "Next due",
       ]}
@@ -187,7 +187,7 @@ function SeriesTable({
               <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                 <p className="text-muted">
                   {s.occurrences} {s.occurrences === 1 ? "copy" : "copies"} ·{" "}
-                  {s.done} finished · newest first
+                  {s.done} completed · newest first
                 </p>
                 <Link href={`/recurring/${s.id}`} className="text-sm underline">
                   Open full history →
@@ -200,7 +200,7 @@ function SeriesTable({
                   "Due",
                   "Status",
                   "Assignee",
-                  "Finished",
+                  "Completed on",
                   { label: "Time", align: "right" },
                 ]}
                 rows={history.map((o) => ({
@@ -233,7 +233,7 @@ function SeriesTable({
                     </span>,
                     <span key="s" className="badge">
                       {o.status === "done"
-                        ? "Done"
+                        ? "Completed"
                         : o.status === "review"
                           ? "On review"
                           : o.status === "in_progress"
@@ -366,7 +366,7 @@ async function TaskList({
   };
   const tabs = [
     "open",
-    "finished",
+    "completed",
     "critical",
     "recurring",
     "blocked",
@@ -390,7 +390,7 @@ async function TaskList({
       row.task.status !== "done" &&
       row.task.status !== "review" &&
       urgent(row),
-    finished: ({ task }: Row) => !task.deletedAt && task.status === "done",
+    completed: ({ task }: Row) => !task.deletedAt && task.status === "done",
     deleted: ({ task }: Row) => task.deletedAt !== null,
   };
   const counts: Record<Tab, number> = {
@@ -398,13 +398,13 @@ async function TaskList({
     blocked: inScope.filter(matches.blocked).length,
     critical: inScope.filter(matches.critical).length,
     recurring: series.filter((s) => s.repeat).length,
-    finished: inScope.filter(matches.finished).length,
+    completed: inScope.filter(matches.completed).length,
     deleted: inScope.filter(matches.deleted).length,
   };
   const taskTabs = (
     [
       ["open", "Open"],
-      ["finished", "Finished"],
+      ["completed", "Completed"],
       ["critical", "Critical"],
       ["recurring", "Recurring"],
       ["blocked", "Blocked"],
@@ -587,7 +587,7 @@ async function TaskList({
               { label: "Project", filter: true },
               "Created",
               "Due",
-              ...(tab === "finished" ? ["Finished"] : []),
+              ...(tab === "completed" ? ["Completed on"] : []),
             ]}
             rows={visible.map(
               ({
@@ -630,7 +630,7 @@ async function TaskList({
                   task.deletedAt
                     ? "deleted"
                     : task.status === "done"
-                      ? "finished done"
+                      ? "completed done finished"
                       : task.status === "review"
                         ? "on review review"
                         : task.status === "in_progress"
@@ -688,7 +688,7 @@ async function TaskList({
                     projectName ?? "",
                     task.createdAt.toISOString(),
                     task.dueDate ?? "9999-12-31",
-                    ...(tab === "finished" ? [task.doneAt?.toISOString() ?? ""] : []),
+                    ...(tab === "completed" ? [task.doneAt?.toISOString() ?? ""] : []),
                   ],
                   cells: [
                     // W weekly, M monthly, O one-time, on the left of the name.
@@ -836,9 +836,9 @@ async function TaskList({
                         —
                       </span>
                     ),
-                    ...(tab === "finished"
+                    ...(tab === "completed"
                       ? [
-                          <span key="finished" className="whitespace-nowrap text-muted">
+                          <span key="completed" className="whitespace-nowrap text-muted">
                             {task.doneAt ? fmtDateTime(task.doneAt, config.timeZone) : "—"}
                           </span>,
                         ]
@@ -959,7 +959,7 @@ async function TaskList({
                             {task.reviewNote ?? "No reason given."}
                           </p>
                           <p className="text-xs text-muted">
-                            Fix it and press Finish again to send it for review.
+                            Fix it and press Complete again to send it for review.
                           </p>
                         </div>
                       )}
