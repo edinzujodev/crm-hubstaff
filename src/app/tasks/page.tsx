@@ -52,6 +52,27 @@ import { hoursUntilDue, timeLeftLabel, urgencyOf } from "@/lib/urgency";
 const TITLE_MAX = 50;
 const repeatLabel = { weekly: "Weekly", monthly: "Monthly" } as const;
 
+type TaskStatus = "todo" | "in_progress" | "review" | "done";
+const STATUS: Record<TaskStatus, [string, string]> = {
+  todo: ["Open", "bg-zinc-400"],
+  in_progress: ["In progress", "bg-sky-500"],
+  review: ["On review", "bg-violet-500"],
+  done: ["Finished", "bg-emerald-500"],
+};
+/** Sorting the Status column: from not started to finished. */
+const STATUS_ORDER: Record<TaskStatus, string> = { todo: "1", in_progress: "2", review: "3", done: "4" };
+
+/** Where the task is: a coloured dot and its name. */
+function StatusLabel({ status }: { status: TaskStatus }) {
+  const [label, dot] = STATUS[status];
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs">
+      <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} aria-hidden />
+      {label}
+    </span>
+  );
+}
+
 /** W weekly, M monthly, O one-time: a small grey letter, with the full word on hover. */
 function TypeChip({ repeat }: { repeat: "weekly" | "monthly" | null }) {
   const [letter, word] =
@@ -344,7 +365,6 @@ async function TaskList({
   };
   const tabs = [
     "open",
-    "progress",
     "finished",
     "critical",
     "recurring",
@@ -358,14 +378,11 @@ async function TaskList({
     asked && !(isWorker && managerOnly.includes(asked)) ? asked : "open";
   const matches = {
     // A repeat copy waiting for its start date stays out of the open lists until then.
-    // Tasks waiting for review are open too: the Review column tells them apart. Started tasks are In progress.
+    // Not started, started and waiting for review are all open: the Status column tells them apart.
     open: ({ task }: Row) =>
       !task.deletedAt &&
       task.status !== "done" &&
-      task.status !== "in_progress" &&
       !(task.startDate && task.startDate > today),
-    progress: ({ task }: Row) =>
-      !task.deletedAt && task.status === "in_progress" && !(task.startDate && task.startDate > today),
     blocked: ({ task }: Row) => !task.deletedAt && task.status !== "done" && !!task.blockedAt,
     critical: (row: Row) =>
       !row.task.deletedAt &&
@@ -377,7 +394,6 @@ async function TaskList({
   };
   const counts: Record<Tab, number> = {
     open: inScope.filter(matches.open).length,
-    progress: inScope.filter(matches.progress).length,
     blocked: inScope.filter(matches.blocked).length,
     critical: inScope.filter(matches.critical).length,
     recurring: series.filter((s) => s.repeat).length,
@@ -387,7 +403,6 @@ async function TaskList({
   const taskTabs = (
     [
       ["open", "Open"],
-      ["progress", "In progress"],
       ["finished", "Finished"],
       ["critical", "Critical"],
       ["recurring", "Recurring"],
@@ -563,6 +578,7 @@ async function TaskList({
             empty="No tasks here."
             headers={[
               "Task",
+              "Status",
               ...(showReview ? ["Review"] : []),
               ...(isWorker ? [] : ["Assignee"]),
               "Client",
@@ -645,6 +661,7 @@ async function TaskList({
                         : undefined,
                   sort: [
                     task.title,
+                    STATUS_ORDER[task.status],
                     ...(showReview ? [task.reviewResult ?? ""] : []),
                     ...(isWorker ? [] : [assigneeName ?? ""]),
                     clientName ?? "",
@@ -689,6 +706,7 @@ async function TaskList({
                       )}
                       </div>
                     </div>,
+                    <StatusLabel key="status" status={task.status} />,
                     ...(showReview
                       ? [
                           isBlocked ||
