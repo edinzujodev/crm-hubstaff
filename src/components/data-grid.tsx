@@ -423,6 +423,8 @@ export function DataGrid({
           return (
             <Column
               key={i}
+              // A stable key: when a column is hidden, PrimeReact must not reuse its (memoised) cells for the next one.
+              columnKey={`c${i}`}
               header={
                 <span className="inline-flex items-center gap-0.5">
                   {header.title ? <span title={header.title}>{header.label}</span> : header.label}
