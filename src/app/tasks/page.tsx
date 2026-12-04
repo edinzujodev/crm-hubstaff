@@ -659,10 +659,10 @@ async function TaskList({
                       : urgency === "approaching"
                         ? ("approaching" as const)
                         : undefined,
-                  // What the column filters offer (the Status cell's own text does for Status).
+                  // What the column filters offer.
                   filter: [
                     undefined,
-                    undefined,
+                    STATUS[task.status][0],
                     ...(showReview
                       ? [
                           [

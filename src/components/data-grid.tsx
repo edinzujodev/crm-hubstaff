@@ -56,7 +56,7 @@ function ColumnFilter({
           panel.current?.toggle(e);
         }}
         onKeyDown={(e) => e.stopPropagation()}
-        className={`flex h-5 w-5 cursor-pointer items-center justify-center rounded hover:bg-foreground/10 ${picked.length ? "text-primary" : "text-muted"}`}
+        className={`-mr-1 flex h-5 w-4 cursor-pointer items-center justify-center rounded hover:bg-foreground/10 ${picked.length ? "text-primary" : "text-muted"}`}
         aria-label={picked.length ? `Filter ${label} (${picked.length} chosen)` : `Filter ${label}`}
         title={picked.length ? picked.join(", ") : `Filter ${label}`}
       >
@@ -301,7 +301,7 @@ export function DataGrid({
             <Column
               key={i}
               header={
-                <span className="inline-flex items-center gap-1">
+                <span className="inline-flex items-center gap-0.5">
                   {header.title ? <span title={header.title}>{header.label}</span> : header.label}
                   {header.filter && !noHeader && (
                     <ColumnFilter

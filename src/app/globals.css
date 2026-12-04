@@ -361,6 +361,7 @@ html[data-theme="blue"] .p-button.p-button-text:not(:disabled):hover {
 .p-datatable .p-sortable-column .p-sortable-column-icon {
   width: 0.75rem;
   height: 0.75rem;
+  margin-left: 0.25rem;
   color: var(--muted);
 }
 .p-datatable .p-sortable-column.p-highlight .p-sortable-column-icon {
