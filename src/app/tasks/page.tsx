@@ -578,11 +578,11 @@ async function TaskList({
             empty="No tasks here."
             headers={[
               "Task",
-              "Status",
-              ...(showReview ? ["Review"] : []),
-              ...(isWorker ? [] : ["Assignee"]),
-              "Client",
-              "Project",
+              { label: "Status", filter: true },
+              ...(showReview ? [{ label: "Review", filter: true }] : []),
+              ...(isWorker ? [] : [{ label: "Assignee", filter: true }]),
+              { label: "Client", filter: true },
+              { label: "Project", filter: true },
               "Created",
               "Due",
               ...(tab === "finished" ? ["Finished"] : []),
@@ -659,6 +659,24 @@ async function TaskList({
                       : urgency === "approaching"
                         ? ("approaching" as const)
                         : undefined,
+                  // What the column filters offer (the Status cell's own text does for Status).
+                  filter: [
+                    undefined,
+                    undefined,
+                    ...(showReview
+                      ? [
+                          [
+                            isBlocked ? "Blocked" : "",
+                            task.status === "review" ? "On review" : "",
+                            approved ? "Approved" : "",
+                            isReturned ? "Returned" : "",
+                          ].filter(Boolean),
+                        ]
+                      : []),
+                    ...(isWorker ? [] : [assigneeName ?? "Unassigned"]),
+                    clientName,
+                    projectName,
+                  ],
                   sort: [
                     task.title,
                     STATUS_ORDER[task.status],

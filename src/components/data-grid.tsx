@@ -3,7 +3,8 @@
 import { Column } from "primereact/column";
 import { DataTable, type DataTableExpandedRows, type DataTableRowToggleEvent } from "primereact/datatable";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Children, isValidElement, useEffect, useMemo, useState, type ReactNode } from "react";
+import { OverlayPanel } from "primereact/overlaypanel";
+import { Children, isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { InputText } from "@/components/ui";
 
 export type GridRow = {
@@ -20,9 +21,73 @@ export type GridRow = {
   search?: string;
   /** "critical" marks the row in red, "approaching" the same way in amber. */
   tone?: "critical" | "approaching" | "blocked";
+  /** What each filterable column offers to filter by, when the cell's text would not do (several values allowed). */
+  filter?: (string | string[] | null | undefined)[];
 };
 
-export type GridHeader = string | { label: string; title?: string; align?: "right"; className?: string };
+/** `filter`: the column gets a funnel in its header to show only some of its values. */
+export type GridHeader = string | { label: string; title?: string; align?: "right"; className?: string; filter?: boolean };
+
+const NONE = "(empty)";
+
+/** A funnel in a column header: tick the values to show; nothing ticked shows them all. */
+function ColumnFilter({
+  label,
+  options,
+  picked,
+  onChange,
+}: {
+  label: string;
+  options: { value: string; count: number }[];
+  picked: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const panel = useRef<OverlayPanel>(null);
+  const [find, setFind] = useState("");
+  const listed = find ? options.filter((o) => o.value.toLowerCase().includes(find.toLowerCase())) : options;
+  const flip = (v: string) => onChange(picked.includes(v) ? picked.filter((p) => p !== v) : [...picked, v]);
+  return (
+    <>
+      <button
+        type="button"
+        // The header itself sorts when clicked: the funnel must not.
+        onClick={(e) => {
+          e.stopPropagation();
+          panel.current?.toggle(e);
+        }}
+        onKeyDown={(e) => e.stopPropagation()}
+        className={`flex h-5 w-5 cursor-pointer items-center justify-center rounded hover:bg-foreground/10 ${picked.length ? "text-primary" : "text-muted"}`}
+        aria-label={picked.length ? `Filter ${label} (${picked.length} chosen)` : `Filter ${label}`}
+        title={picked.length ? picked.join(", ") : `Filter ${label}`}
+      >
+        <i className={`pi ${picked.length ? "pi-filter-fill" : "pi-filter"} text-[10px]`} aria-hidden />
+      </button>
+      <OverlayPanel ref={panel} appendTo={typeof document === "undefined" ? undefined : document.body} pt={{ content: { className: "p-2" } }}>
+        {/* The panel sits in the header in React's tree: its clicks must not sort the column either. */}
+        <div className="w-56 text-sm" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          {options.length > 8 && (
+            <InputText value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find" aria-label={`Find a ${label} value`} className="mb-2 w-full" />
+          )}
+          <div className="max-h-64 overflow-y-auto">
+            {listed.map((o) => (
+              <label key={o.value} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 hover:bg-foreground/5">
+                <input type="checkbox" checked={picked.includes(o.value)} onChange={() => flip(o.value)} className="accent-current" />
+                <span className={`min-w-0 flex-1 truncate ${o.value === NONE ? "text-muted italic" : ""}`}>{o.value}</span>
+                <span className="text-xs tabular-nums text-muted">{o.count}</span>
+              </label>
+            ))}
+            {!listed.length && <p className="px-2 py-1.5 text-muted">Nothing matches.</p>}
+          </div>
+          {picked.length > 0 && (
+            <button type="button" onClick={() => onChange([])} className="mt-1 w-full cursor-pointer rounded px-2 py-1.5 text-left text-xs font-medium text-primary hover:bg-foreground/5">
+              Show all
+            </button>
+          )}
+        </div>
+      </OverlayPanel>
+    </>
+  );
+}
 
 /** The visible text of a cell, so a column can be sorted and searched without every table spelling out its values. */
 function textOf(node: ReactNode): string {
@@ -99,10 +164,37 @@ export function DataGrid({
           const given = r.sort?.[i];
           sortBy[`c${i}`] = given !== undefined && given !== null ? given : asSortValue(t);
         });
-        return { ...r, _search: [...texts, r.search ?? ""].join(" ").toLowerCase(), _sort: sortBy };
+        // The values each filterable column can be filtered by: given, or the cell's text.
+        const values = texts.map((t, i) => {
+          const given = r.filter?.[i];
+          const list = given === undefined ? [t.trim()] : Array.isArray(given) ? given : [given ?? ""];
+          const clean = list.map((v) => v.trim()).filter(Boolean);
+          return clean.length ? clean : [NONE];
+        });
+        return { ...r, _search: [...texts, r.search ?? ""].join(" ").toLowerCase(), _sort: sortBy, _values: values };
       }),
     [rows],
   );
+
+  // Column filters: per column, the values ticked (none ticked shows everything). They stay when the tab changes.
+  const [picked, setPicked] = useState<Record<number, string[]>>({});
+  const filterable = headers.map((h) => typeof h !== "string" && !!h.filter);
+  const options = useMemo(
+    () =>
+      headers.map((_, i) => {
+        if (!filterable[i]) return [];
+        const count = new Map<string, number>();
+        for (const r of prepared) for (const v of new Set(r._values[i])) count.set(v, (count.get(v) ?? 0) + 1);
+        // A value ticked earlier stays listed (at 0) so it can be unticked.
+        for (const v of picked[i] ?? []) if (!count.has(v)) count.set(v, 0);
+        return [...count]
+          .map(([value, n]) => ({ value, count: n }))
+          .sort((a, b) => Number(a.value === NONE) - Number(b.value === NONE) || a.value.localeCompare(b.value));
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- filterable follows headers
+    [headers, prepared, picked],
+  );
+  const active = Object.entries(picked).filter(([, v]) => v.length) as [string, string[]][];
 
   // A row that disappears after an action (finish, delete, ...) is kept for a moment as a "ghost" that fades and
   // collapses, so the removal can be seen. Changing the list itself (another tab, filter or page) shows no ghosts.
@@ -135,7 +227,11 @@ export function DataGrid({
   }, [prepared, ghosts]);
   // Every word typed must be found somewhere in the row, in any column ("edin zujo", "bingo weekly").
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const shown = words.length ? withGhosts.filter((r) => words.every((w) => r._search.includes(w))) : withGhosts;
+  const shown = withGhosts.filter(
+    (r) =>
+      (!words.length || words.every((w) => r._search.includes(w))) &&
+      active.every(([i, want]) => r._values[Number(i)]?.some((v) => want.includes(v))),
+  );
   const searchable = !plain && !noHeader && (alwaysSearch || rows.length > 8);
 
   const toggle = (key: string | number) =>
@@ -158,6 +254,16 @@ export function DataGrid({
             aria-label="Search this list"
             className="w-64 max-w-full"
           />
+          {active.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setPicked({})}
+              className="mr-auto flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-foreground/5"
+            >
+              <i className="pi pi-filter-slash text-[10px]" aria-hidden />
+              Clear filters ({active.length})
+            </button>
+          )}
           {toolbar ?? (
             <span className="text-xs text-muted">
               {shown.length === rows.length ? `${rows.length} rows` : `${shown.length - ghosts.length} of ${rows.length}`}
@@ -194,7 +300,19 @@ export function DataGrid({
           return (
             <Column
               key={i}
-              header={header.title ? <span title={header.title}>{header.label}</span> : header.label}
+              header={
+                <span className="inline-flex items-center gap-1">
+                  {header.title ? <span title={header.title}>{header.label}</span> : header.label}
+                  {header.filter && !noHeader && (
+                    <ColumnFilter
+                      label={header.label}
+                      options={options[i] ?? []}
+                      picked={picked[i] ?? []}
+                      onChange={(next) => setPicked((p) => ({ ...p, [i]: next }))}
+                    />
+                  )}
+                </span>
+              }
               align={header.align}
               className={header.className}
               sortable={!noHeader && header.label !== ""}
