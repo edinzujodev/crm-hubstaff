@@ -175,7 +175,7 @@ export async function companyCalendar(auth: Auth, from: string, to: string, team
     if (!isWeekend(day)) return { day, note: "" };
     let next = addDays(day, 1);
     while (isWeekend(next) || dayOff.has(next)) next = addDays(next, 1);
-    return { day: next, note: `It is on ${fmtShortDay(day)}, a weekend day: shown on the next working day.` };
+    return { day: next, note: `Moved from ${fmtShortDay(day)}.` };
   };
   const years = new Set([Number(addDays(from, -3).slice(0, 4)), Number(to.slice(0, 4))]);
   for (const u of users) {
@@ -190,7 +190,7 @@ export async function companyCalendar(auth: Auth, from: string, to: string, team
             start: day,
             end: day,
             title: `${u.name}'s birthday`,
-            details: ["🎂 Say happy birthday!", note].filter(Boolean),
+            details: note ? [note] : undefined,
           });
         }
       }
