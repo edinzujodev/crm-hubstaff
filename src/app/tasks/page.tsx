@@ -572,7 +572,6 @@ async function TaskList({
             headers={[
               "Task",
               ...(showReview ? ["Review"] : []),
-              { label: "Repeat", title: "W weekly · M monthly · O one-time" },
               ...(isWorker ? [] : ["Assignee"]),
               "Client",
               "Project",
@@ -655,7 +654,6 @@ async function TaskList({
                   sort: [
                     task.title,
                     ...(showReview ? [task.reviewResult ?? ""] : []),
-                    task.repeat ?? "",
                     ...(isWorker ? [] : [assigneeName ?? ""]),
                     clientName ?? "",
                     projectName ?? "",
@@ -664,7 +662,10 @@ async function TaskList({
                     ...(tab === "finished" ? [task.doneAt?.toISOString() ?? ""] : []),
                   ],
                   cells: [
-                    <div key="title">
+                    // W weekly, M monthly, O one-time, on the left of the name.
+                    <div key="title" className="flex items-start gap-2">
+                      <TypeChip repeat={task.repeat} />
+                      <div className="min-w-0">
                       <Link
                         href={`/tasks/${task.id}`}
                         className="font-medium hover:underline"
@@ -694,6 +695,7 @@ async function TaskList({
                           {truncate(task.title, TITLE_MAX)}
                         </p>
                       )}
+                      </div>
                     </div>,
                     ...(showReview
                       ? [
@@ -718,7 +720,6 @@ async function TaskList({
                           ),
                         ]
                       : []),
-                    <TypeChip key="type" repeat={task.repeat} />,
                     ...(isWorker
                       ? []
                       : [
