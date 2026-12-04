@@ -38,6 +38,47 @@ export type GridColumns = { hidden: string[]; save: (hidden: string[]) => Promis
 
 const NONE = "(empty)";
 
+/**
+ * An OverlayPanel that closes on any press outside it or its button. PrimeReact's own outside click misses presses
+ * after a click inside the panel, and presses on buttons that stop propagation, so the panel could stay open.
+ */
+function Popover({
+  panel,
+  anchor,
+  children,
+  className = "p-2",
+}: {
+  panel: React.RefObject<OverlayPanel | null>;
+  anchor: React.RefObject<HTMLElement | null>;
+  children: ReactNode;
+  className?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const onPress = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (panel.current?.getElement()?.contains(t) || anchor.current?.contains(t)) return;
+      panel.current?.hide();
+    };
+    // Capture: runs before anything on the page can stop the press.
+    document.addEventListener("pointerdown", onPress, true);
+    return () => document.removeEventListener("pointerdown", onPress, true);
+  }, [open, panel, anchor]);
+  return (
+    <OverlayPanel
+      ref={panel}
+      dismissable={false}
+      onShow={() => setOpen(true)}
+      onHide={() => setOpen(false)}
+      appendTo={typeof document === "undefined" ? undefined : document.body}
+      pt={{ content: { className } }}
+    >
+      {children}
+    </OverlayPanel>
+  );
+}
+
 /** A funnel in a column header: tick the values to show; nothing ticked shows them all. */
 function ColumnFilter({
   label,
@@ -51,12 +92,14 @@ function ColumnFilter({
   onChange: (next: string[]) => void;
 }) {
   const panel = useRef<OverlayPanel>(null);
+  const button = useRef<HTMLButtonElement>(null);
   const [find, setFind] = useState("");
   const listed = find ? options.filter((o) => o.value.toLowerCase().includes(find.toLowerCase())) : options;
   const flip = (v: string) => onChange(picked.includes(v) ? picked.filter((p) => p !== v) : [...picked, v]);
   return (
     <>
       <button
+        ref={button}
         type="button"
         // The header itself sorts when clicked: the funnel must not.
         onClick={(e) => {
@@ -70,7 +113,7 @@ function ColumnFilter({
       >
         <i className={`pi ${picked.length ? "pi-filter-fill" : "pi-filter"} text-[10px]`} aria-hidden />
       </button>
-      <OverlayPanel ref={panel} appendTo={typeof document === "undefined" ? undefined : document.body} pt={{ content: { className: "p-2" } }}>
+      <Popover panel={panel} anchor={button}>
         {/* The panel sits in the header in React's tree: its clicks must not sort the column either. */}
         <div className="w-56 text-sm" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
           {options.length > 8 && (
@@ -92,7 +135,7 @@ function ColumnFilter({
             </button>
           )}
         </div>
-      </OverlayPanel>
+      </Popover>
     </>
   );
 }
@@ -108,11 +151,13 @@ function ColumnPicker({
   onChange: (next: string[]) => void;
 }) {
   const panel = useRef<OverlayPanel>(null);
+  const button = useRef<HTMLButtonElement>(null);
   const flip = (l: string) => onChange(hidden.includes(l) ? hidden.filter((h) => h !== l) : [...hidden, l]);
   const off = labels.filter((l) => hidden.includes(l)).length;
   return (
     <>
       <button
+        ref={button}
         type="button"
         onClick={(e) => panel.current?.toggle(e)}
         className={`relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border hover:bg-foreground/5 ${off ? "text-primary" : "text-muted"}`}
@@ -121,7 +166,7 @@ function ColumnPicker({
       >
         <i className="pi pi-cog text-sm" aria-hidden />
       </button>
-      <OverlayPanel ref={panel} appendTo={typeof document === "undefined" ? undefined : document.body} pt={{ content: { className: "p-2" } }}>
+      <Popover panel={panel} anchor={button}>
         <div className="w-52 text-sm">
           <p className="px-2 pb-1 pt-0.5 text-xs font-medium text-muted">Columns</p>
           {labels.map((l) => (
@@ -140,7 +185,7 @@ function ColumnPicker({
             </button>
           )}
         </div>
-      </OverlayPanel>
+      </Popover>
     </>
   );
 }
