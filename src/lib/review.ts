@@ -1,6 +1,6 @@
 import { desc, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
-import type { Auth } from "@/lib/auth";
+import { canManageTask, type Auth } from "@/lib/auth";
 import type { ReviewEntry } from "@/components/review-history";
 
 /**
@@ -27,12 +27,16 @@ export async function reviewerFor(task: { assigneeId: number | null; teamId: num
   return null;
 }
 
-/** Only the chosen reviewer (the team leader) reviews a task, and never the person who has it. */
+/**
+ * Who may approve or return a task waiting for review: the chosen reviewer, and anyone who manages the task (a super
+ * admin for every task, a team leader for their teams' tasks). Never the person who has it.
+ */
 export function canReviewTask(
   auth: Auth,
-  task: { status: string; reviewerId: number | null; assigneeId: number | null },
+  task: { status: string; reviewerId: number | null; assigneeId: number | null; teamId: number | null },
 ): boolean {
-  return task.status === "review" && task.reviewerId === auth.user.id && task.assigneeId !== auth.user.id;
+  if (task.status !== "review" || task.assigneeId === auth.user.id) return false;
+  return task.reviewerId === auth.user.id || canManageTask(auth, task);
 }
 
 /** The review history of the given tasks, newest first, grouped by task. */

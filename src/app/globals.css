@@ -146,6 +146,11 @@ body {
 .p-button .p-button-label {
   font-weight: 600;
 }
+/* A button's label stays on one line ("Take over", "Switch here"), however narrow its column. */
+.p-button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 .p-button:not(.p-button-icon-only):not(.p-button-link) {
   padding: 0.4rem 0.85rem;
 }
@@ -341,6 +346,10 @@ html[data-theme="blue"] .p-button.p-button-text:not(:disabled):hover {
 
 
 /* Critical tasks: a red bar on the left of the row and a faint red tint. */
+/* The row whose details are open in the side panel. */
+.p-datatable .p-datatable-tbody > tr.row-open > td {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+}
 .p-datatable .p-datatable-tbody > tr.row-critical > td {
   background: rgb(244 63 94 / 0.07);
 }

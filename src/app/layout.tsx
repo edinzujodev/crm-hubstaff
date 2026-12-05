@@ -75,12 +75,14 @@ async function NavLinks() {
   const links: [string, string, string, boolean][] = [
     ["/dashboard", "Dashboard", "pi-home", true],
     ["/tasks", "Tasks", "pi-check-square", true],
+    ["/tasks2", "Tasks (new)", "pi-check-circle", true],
     ["/calendar", "Calendar", "pi-calendar", true],
     ["/leads", "Leads", "pi-bullseye", role === "super_admin"],
     ["/clients", "Clients", "pi-briefcase", role === "super_admin" || role === "leader"],
     ["/reports", "Reports", "pi-chart-bar", role === "super_admin" || role === "leader"],
     ["/hr", "HR", "pi-users", canUseHr(auth)],
-    ["/activity", "Activity", "pi-history", role === "super_admin"],
+    // Hidden from the sidebar for now; the page still works at /activity.
+    // ["/activity", "Activity", "pi-history", role === "super_admin"],
   ];
   return (
     <nav aria-label="Main" className="flex flex-wrap gap-1.5 md:flex-col">

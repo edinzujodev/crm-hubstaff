@@ -7,6 +7,7 @@ import { OverlayPanel } from "primereact/overlaypanel";
 import { Children, isValidElement, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { InputText } from "@/components/ui";
 import { Popover } from "@/components/popover";
+import { SidePanel } from "@/components/side-panel";
 
 export type GridRow = {
   key: string | number;
@@ -195,6 +196,7 @@ export function DataGrid({
   toolbar,
   pageSize = PAGE,
   columns,
+  drawer,
 }: {
   headers: GridHeader[];
   rows: GridRow[];
@@ -213,8 +215,13 @@ export function DataGrid({
   pageSize?: number;
   /** Give it to put a cog in the search bar for switching columns off (remembered through `save`). */
   columns?: GridColumns;
+  /** Open a row's details in a panel on the right instead of under the row. */
+  drawer?: boolean;
 }) {
   const [expanded, setExpanded] = useState<DataTableExpandedRows>({});
+  // The row whose details the side panel shows (drawer mode). Read from the live rows, so it follows every change.
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const openRow = drawer && openKey !== null ? rows.find((r) => String(r.key) === openKey && r.details) : undefined;
   const [query, setQuery] = useState("");
   const expandable = rows.some((r) => r.details);
   const hasActions = rows.some((r) => r.actions);
@@ -363,7 +370,7 @@ export function DataGrid({
         dataKey="key"
         size="small"
         emptyMessage={query ? "Nothing matches your search." : empty}
-        expandedRows={expanded}
+        expandedRows={drawer ? undefined : expanded}
         removableSort
         paginator={!plain && shown.length > pageSize}
         rows={pageSize}
@@ -374,14 +381,16 @@ export function DataGrid({
           const target = e.originalEvent.target as HTMLElement;
           if (target.closest("a,button,select,input,dialog,.p-component:not(.p-datatable)")) return;
           const row = e.data as GridRow;
-          if (row.details) toggle(row.key);
+          if (!row.details) return;
+          if (drawer) setOpenKey((cur) => (cur === String(row.key) ? null : String(row.key)));
+          else toggle(row.key);
         }}
         rowClassName={(row: GridRow & { _leaving?: boolean }) =>
-          `transition-opacity has-data-pending:opacity-50 ${row.details ? "cursor-pointer" : ""} ${row.tone ? `row-${row.tone}` : ""} ${row._leaving ? "row-leaving" : ""}`
+          `transition-opacity has-data-pending:opacity-50 ${row.details ? "cursor-pointer" : ""} ${row.tone ? `row-${row.tone}` : ""} ${row._leaving ? "row-leaving" : ""} ${openRow && String(row.key) === openKey ? "row-open" : ""}`
         }
         tableStyle={{ minWidth: "100%" }}
       >
-        {expandable && <Column expander={(row: GridRow) => !!row.details} style={{ width: "3rem" }} />}
+        {expandable && !drawer && <Column expander={(row: GridRow) => !!row.details} style={{ width: "3rem" }} />}
         {headers.map((h, i) => {
           const header = typeof h === "string" ? { label: h } : h;
           if (isHidden(h)) return null;
@@ -422,13 +431,18 @@ export function DataGrid({
             // Pinned to the right edge, so the cog stays in view when the table is wider than the page and scrolls.
             headerClassName={picker ? "sticky right-0 z-[1] shadow-[-8px_0_8px_-8px_rgb(0_0_0/0.2)]" : undefined}
             body={(row: GridRow & { _leaving?: boolean }) => {
-              const buttons = <div className="flex items-center justify-end gap-2">{row.actions}</div>;
+              const buttons = <div className="flex items-center justify-end gap-2 whitespace-nowrap">{row.actions}</div>;
               return row._leaving ? <GhostCell>{buttons}</GhostCell> : buttons;
             }}
             style={{ width: actionsWidth }}
           />
         )}
       </DataTable>
+      {drawer && (
+        <SidePanel visible={!!openRow} onClose={() => setOpenKey(null)}>
+          {openRow?.details}
+        </SidePanel>
+      )}
     </div>
   );
 }

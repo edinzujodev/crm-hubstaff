@@ -315,7 +315,12 @@ async function TaskDetail({
                 taskId={task.id}
                 title={label}
                 lockedTo={
-                  task.assigneeId && task.assigneeId !== me?.id
+                  task.assigneeId && task.assigneeId !== me?.id && !manage
+                    ? (row.assigneeName ?? "someone else")
+                    : null
+                }
+                takeOverFrom={
+                  task.assigneeId && task.assigneeId !== me?.id && manage
                     ? (row.assigneeName ?? "someone else")
                     : null
                 }

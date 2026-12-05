@@ -4,7 +4,6 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { TaskScopeToggle } from "@/components/task-scope-toggle";
 import { ApprovedBadge, BlockedBadge, OnReviewBadge, ReturnedBadge } from "@/components/approved-badge";
-import { SeriesStateFilter } from "@/components/series-state-filter";
 import { TaskPeopleFilter } from "@/components/task-people-filter";
 import { SERIES_STATES, type SeriesState } from "@/lib/series-state";
 import {
@@ -15,28 +14,25 @@ import {
 import { Fragment, Suspense } from "react";
 import { asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { TaskChecklist } from "@/components/task-checklist";
 import { ReopenTaskButton } from "@/components/reopen-task-button";
 import { PurgeTaskButton } from "@/components/purge-task-button";
 import { RestoreTaskButton } from "@/components/restore-task-button";
 import { NewTaskForm } from "@/components/new-task-form";
-import { SeriesMenu } from "@/components/series-menu";
 import { TaskMenu } from "@/components/task-menu";
 import { DataGrid } from "@/components/data-grid";
+import { SeriesTable } from "@/components/series-table";
 import { TabCard } from "@/components/tab-card";
 import { TimerControls } from "@/components/timer-controls";
 import { config } from "@/lib/config";
 import { assignableUsers, canManageTask, pageGuard, taskScope } from "@/lib/auth";
 import { canReviewTask } from "@/lib/review";
 import { ReviewActions } from "@/components/review-actions";
-import { NextPeriodButton } from "@/components/next-period-button";
 import { saveHiddenTaskColumns } from "./columns-action";
+import { TaskPanel } from "@/components/tasks2/task-drawer";
+import { toTaskItem, type ItemContext } from "@/lib/task-list";
 import {
   fmtDateTime,
   fmtDay,
-  fmtDuration,
-  fmtSpan,
-  spanSince,
   localDay,
   truncate,
 } from "@/lib/format";
@@ -44,14 +40,12 @@ import { isSessionStale } from "@/lib/report";
 import { KIND_LABEL } from "@/lib/project-kind";
 import { listSeries } from "@/lib/series";
 import { listTemplates } from "@/lib/templates";
-import { nextHidden, periodLabel, taskName, upcomingCopies } from "@/lib/recurring";
+import { periodLabel, taskName, upcomingCopies } from "@/lib/recurring";
 import { Avatar } from "@/components/avatar";
-import { InlineChecklist } from "@/components/inline-checklist";
 import { getLevels } from "@/lib/urgency-settings";
 import { hoursUntilDue, timeLeftLabel, urgencyOf } from "@/lib/urgency";
 
 const TITLE_MAX = 50;
-const repeatLabel = { weekly: "Weekly", monthly: "Monthly" } as const;
 
 type TaskStatus = "todo" | "in_progress" | "review" | "done";
 const STATUS: Record<TaskStatus, [string, string]> = {
@@ -93,177 +87,6 @@ function TypeChip({ repeat }: { repeat: "weekly" | "monthly" | null }) {
   );
 }
 
-type SeriesEdit = {
-  clients: { id: number; name: string }[];
-  users: { id: number; name: string }[];
-  projects: React.ComponentProps<typeof NewTaskForm>["projects"];
-  taskOf: (
-    id: number,
-  ) => React.ComponentProps<typeof SeriesMenu>["task"] | null;
-};
-
-function SeriesTable({
-  series,
-  state,
-  edit,
-}: {
-  series: Awaited<ReturnType<typeof listSeries>>;
-  state: SeriesState;
-  edit: SeriesEdit;
-}) {
-  const today = localDay(new Date(), config.timeZone);
-  return (
-    <DataGrid
-      flush
-      alwaysSearch
-      toolbar={<SeriesStateFilter state={state} />}
-      empty={
-        state === "stopped" ? (
-          "No stopped recurring tasks."
-        ) : state === "active" ? (
-          "No recurring tasks that are still repeating. Add a task and set its type to Weekly or Monthly."
-        ) : (
-          "No recurring tasks yet. Add a task and set its type to Weekly or Monthly."
-        )
-      }
-      headers={[
-        "Task",
-        "Client",
-        "Repeats",
-        { label: "Completed", align: "right" },
-        { label: "Total time", align: "right" },
-        "Next due",
-      ]}
-      rows={series.map((s) => {
-        const task = edit.taskOf(s.latestTaskId);
-        const history = [...s.history].reverse();
-        return {
-          key: s.id,
-          cells: [
-            <Link
-              key="t"
-              href={`/recurring/${s.id}`}
-              className="font-medium hover:underline"
-            >
-              {s.title}
-            </Link>,
-            s.clientId ? (
-              <Link
-                key="c"
-                href={`/clients/${s.clientId}`}
-                className="text-muted hover:underline"
-              >
-                {s.clientName}
-              </Link>
-            ) : (
-              "—"
-            ),
-            s.repeat ? (
-              <span key="r" className="badge">
-                {repeatLabel[s.repeat]}
-              </span>
-            ) : (
-              <span key="r" className="badge text-muted">
-                Stopped
-              </span>
-            ),
-            <span key="d" className="tabular-nums">
-              {s.done} / {s.occurrences}
-            </span>,
-            <span key="tt" className="tabular-nums">
-              {s.trackedSeconds ? fmtDuration(s.trackedSeconds) : "—"}
-            </span>,
-            <span key="n" className="text-muted">
-              {s.nextDue ? fmtDay(s.nextDue) : "—"}
-            </span>,
-          ],
-          actions: task ? (
-            <SeriesMenu
-              seriesId={s.id}
-              task={task}
-              clients={edit.clients}
-              users={edit.users}
-              projects={edit.projects}
-            />
-          ) : null,
-          details: (
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                <p className="text-muted">
-                  {s.occurrences} {s.occurrences === 1 ? "copy" : "copies"} ·{" "}
-                  {s.done} completed · newest first
-                </p>
-                <Link href={`/recurring/${s.id}`} className="text-sm underline">
-                  Open full history →
-                </Link>
-              </div>
-              <DataGrid
-                plain
-                headers={[
-                  "Period",
-                  "Due",
-                  "Status",
-                  "Assignee",
-                  "Completed on",
-                  { label: "Time", align: "right" },
-                ]}
-                rows={history.map((o) => ({
-                  key: o.id,
-                  cells: [
-                    <div key="p">
-                      <Link
-                        href={`/tasks/${o.id}`}
-                        className="font-medium hover:underline"
-                      >
-                        {s.repeat && o.dueDate
-                          ? periodLabel(s.repeat, o.dueDate)
-                          : o.title}
-                      </Link>
-                      {o.startDate &&
-                        o.startDate > today &&
-                        o.status !== "done" && (
-                          <span className="badge ml-2 text-muted">
-                            Starts {fmtDay(o.startDate)}
-                          </span>
-                        )}
-                      {o.checklist.length > 0 && o.status !== "done" && (
-                        <div className="mt-1">
-                          <InlineChecklist items={o.checklist} canTick />
-                        </div>
-                      )}
-                    </div>,
-                    <span key="due" className="text-muted">
-                      {o.dueDate ? fmtDay(o.dueDate) : "—"}
-                    </span>,
-                    <span key="s" className="badge">
-                      {o.status === "done"
-                        ? "Completed"
-                        : o.status === "review"
-                          ? "On review"
-                          : o.status === "in_progress"
-                            ? "In progress"
-                            : "Open"}
-                    </span>,
-                    <span key="a" className="text-muted">
-                      {o.assigneeName ?? "—"}
-                    </span>,
-                    <span key="f" className="text-muted">
-                      {o.doneAt ? fmtDateTime(o.doneAt, config.timeZone) : "—"}
-                    </span>,
-                    <span key="tm" className="tabular-nums">
-                      {o.trackedSeconds ? fmtDuration(o.trackedSeconds) : "—"}
-                    </span>,
-                  ],
-                }))}
-              />
-            </div>
-          ),
-        };
-      })}
-    />
-  );
-}
-
 async function TaskList({
   filter,
 }: {
@@ -292,7 +115,8 @@ async function TaskList({
         .leftJoin(schema.clients, eq(schema.tasks.clientId, schema.clients.id))
         .leftJoin(schema.users, eq(schema.tasks.assigneeId, schema.users.id))
         .where(taskScope(auth))
-        .orderBy(asc(schema.tasks.status), desc(schema.tasks.id)),
+        // Newest first, and nothing else: starting or taking over a task changes its status and owner, not its place.
+        .orderBy(desc(schema.tasks.id)),
       db
         .select({ id: schema.clients.id, name: schema.clients.name })
         .from(schema.clients)
@@ -352,7 +176,7 @@ async function TaskList({
       ? task.assigneeId === personSel
       : teamSel !== null
         ? task.teamId === teamSel
-        : scope === "team" || (task.status === "review" && task.reviewerId === me.id)
+        : scope === "team" || canReviewTask(auth, task)
           ? true
           : scope === "unassigned"
             ? !task.assigneeId
@@ -487,6 +311,18 @@ async function TaskList({
       blockedTotals.set(b.taskId, cur);
     }
   }
+  // What the side panel needs to show a task (the same panel as /tasks2).
+  const panelCtx: ItemContext = { auth, now, today, levels, upcoming, checklists, blockedTotals, openSessions };
+  const panelData = { clients, users, projects };
+  const panelRunning =
+    mine && mineTask
+      ? {
+          id: mineTask.id,
+          label: taskName(mineTask, tasks.find((t) => t.task.id === mineTask.id)?.clientName),
+          since: mine.startedAt.toISOString(),
+          stale: isSessionStale(mine.startedAt),
+        }
+      : null;
 
   return (
     <div className="space-y-4">
@@ -586,6 +422,7 @@ async function TaskList({
               ) : undefined
             }
             empty="No tasks here."
+            drawer
             columns={{ hidden: me.hiddenTaskColumns ?? [], save: saveHiddenTaskColumns }}
             headers={[
               { label: "Task", fixed: true },
@@ -615,13 +452,6 @@ async function TaskList({
                   : urgencyOf(task, levels, config.timeZone);
                 const manage = canManageTask(auth, task);
                 const label = taskName(task, clientName);
-                const nextPeriod =
-                  manage && task.repeat && !task.deletedAt
-                    ? nextHidden(
-                        upcoming.get(task.seriesId ?? -1),
-                        task.dueDate,
-                      )
-                    : null;
                 const isBlocked =
                   !!task.blockedAt && task.status !== "done" && !task.deletedAt;
                 // Only the latest review, and only when it sent the task back.
@@ -629,12 +459,6 @@ async function TaskList({
                   (task.status === "todo" || task.status === "in_progress") &&
                   task.reviewResult === "rejected" &&
                   !task.deletedAt;
-                const hasDetails =
-                  isBlocked ||
-                  isReturned ||
-                  !!task.description ||
-                  (checklists.get(task.id)?.length ?? 0) > 0 ||
-                  !!nextPeriod;
                 const approved = task.status === "done" && task.reviewResult === "approved";
                 const search = [
                   task.deletedAt
@@ -876,7 +700,12 @@ async function TaskList({
                         taskId={task.id}
                         title={label}
                         lockedTo={
-                          task.assigneeId && task.assigneeId !== me.id
+                          task.assigneeId && task.assigneeId !== me.id && !manage
+                            ? (assigneeName ?? "someone else")
+                            : null
+                        }
+                        takeOverFrom={
+                          task.assigneeId && task.assigneeId !== me.id && manage
                             ? (assigneeName ?? "someone else")
                             : null
                         }
@@ -920,88 +749,14 @@ async function TaskList({
                       }
                     </>
                   ),
-                  // Nothing to show means no arrow: only tasks with history, instructions, a checklist or a next period open.
-                  details: hasDetails ? (
-                    <div className="space-y-4 text-sm">
-                      {isBlocked && (
-                        <div className="card space-y-2 border-red-500/50 p-3 text-sm">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <p className="flex items-center gap-2 font-medium text-red-600 dark:text-red-400">
-                              <i aria-hidden className="pi pi-ban text-sm" />
-                              Blocked
-                            </p>
-                            {task.blockedAt && (
-                              <span
-                                className="badge text-red-600 dark:text-red-400"
-                                title="How long it has been blocked"
-                              >
-                                <i aria-hidden className="pi pi-clock mr-1 text-xs" />
-                                {spanSince(task.blockedAt)}
-                              </span>
-                            )}
-                          </div>
-                          {task.blockedReason ? (
-                            <p className="whitespace-pre-wrap">{task.blockedReason}</p>
-                          ) : (
-                            <p className="text-muted">No reason given.</p>
-                          )}
-                          {task.blockedAt && (
-                            <p className="text-xs text-muted">
-                              Blocked on {fmtDateTime(task.blockedAt, config.timeZone)}
-                              {(blockedTotals.get(task.id)?.times ?? 0) > 1 &&
-                                ` · ${fmtSpan(blockedTotals.get(task.id)!.ms)} blocked in total, over ${blockedTotals.get(task.id)!.times} times`}
-                            </p>
-                          )}
-                        </div>
-                      )}
-
-                      {isReturned && (
-                        <div className="card space-y-1 border-red-500/50 p-3 text-sm">
-                          <p className="font-medium text-red-600 dark:text-red-400">
-                            Returned
-                            {task.reviewedAt && (
-                              <span className="ml-2 text-xs font-normal">
-                                {fmtDateTime(task.reviewedAt, config.timeZone)}
-                              </span>
-                            )}
-                          </p>
-                          <p className="whitespace-pre-wrap">
-                            {task.reviewNote ?? "No reason given."}
-                          </p>
-                          <p className="text-xs text-muted">
-                            Fix it and press Complete again to send it for review.
-                          </p>
-                        </div>
-                      )}
-
-                      {(task.description ||
-                        (checklists.get(task.id)?.length ?? 0) > 0) && (
-                        <TaskChecklist
-                          taskId={task.id}
-                          description={task.description}
-                          items={checklists.get(task.id) ?? []}
-                          canEdit={false}
-                          canTick={!task.deletedAt && task.status !== "done"}
-                        />
-                      )}
-
-                      {(() => {
-                        const next =
-                          manage && task.repeat && !task.deletedAt
-                            ? nextHidden(
-                                upcoming.get(task.seriesId ?? -1),
-                                task.dueDate,
-                              )
-                            : null;
-                        return next && task.repeat ? (
-                          <NextPeriodButton
-                            nextTaskId={next.id}
-                            label={periodLabel(task.repeat, next.dueDate)}
-                          />
-                        ) : null;
-                      })()}
-                    </div>
-                  ) : undefined,
+                  // Every task opens in the side panel on the right.
+                  details: (
+                    <TaskPanel
+                      item={toTaskItem({ task, clientName, assigneeName, projectName, projectKind }, panelCtx)}
+                      data={panelData}
+                      running={panelRunning}
+                    />
+                  ),
                 };
               },
             )}

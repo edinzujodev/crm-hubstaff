@@ -725,11 +725,45 @@ export async function deleteLead(leadId: number) {
   });
 }
 
+/**
+ * Starts the timer. A super admin or team leader can pick up a task that is someone else's: it becomes theirs first
+ * (the previous owner's running timer on it ends), then their timer starts. Everyone else only starts their own.
+ */
 export async function startTask(taskId: number) {
   return run(async () => {
-    await requireTask(taskId, "view");
+    const { auth, task } = await requireTask(taskId, "view");
     const user = await requireCurrentUser();
-    return startSession(taskId, user.id);
+    let takenFrom: string | null = null;
+    let hubstaffError: string | undefined;
+    if (task.assigneeId && task.assigneeId !== user.id && canManageTask(auth, task) && !task.deletedAt && task.status !== "done") {
+      const previous = await db.query.users.findFirst({ where: eq(schema.users.id, task.assigneeId) });
+      takenFrom = previous?.name ?? "someone else";
+      const now = new Date();
+      await db.transaction(async (tx) => {
+        await tx
+          .update(schema.workSessions)
+          .set({ endedAt: now, endReason: "switched" })
+          .where(and(eq(schema.workSessions.taskId, taskId), isNull(schema.workSessions.endedAt)));
+        // The task stays in its team, so its team leader still sees and manages it.
+        await tx.update(schema.tasks).set({ assigneeId: user.id }).where(eq(schema.tasks.id, taskId));
+      });
+      await logActivity({
+        action: "task.update",
+        type: "task",
+        id: taskId,
+        label: task.title,
+        changes: diff(task, { assigneeId: user.id }),
+      });
+      if (task.hubstaffTaskId && user.hubstaffUserId) {
+        try {
+          await hubstaff().assignTask(task.hubstaffTaskId, user.hubstaffUserId);
+        } catch (e) {
+          hubstaffError = e instanceof Error ? e.message : String(e);
+        }
+      }
+    }
+    const started = await startSession(taskId, user.id);
+    return { ...started, takenFrom, ...(hubstaffError ? { hubstaffError } : {}) };
   });
 }
 

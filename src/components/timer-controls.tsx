@@ -12,6 +12,8 @@ type Props = {
   title: string;
   /** Name of the person the task is assigned to, when that isn't you. Only they can start it. */
   lockedTo?: string | null;
+  /** Name of the person the task is assigned to, when you manage it: starting it makes it yours ("Take over"). */
+  takeOverFrom?: string | null;
   done: boolean;
   /** Start time of the current user's open session on this task, if any. */
   runningSince: string | null;
@@ -27,7 +29,7 @@ function elapsed(since: string) {
   return `${h}:${String(m).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
 
-export function TimerControls({ taskId, title, lockedTo, done, runningSince, otherTask, compact }: Props) {
+export function TimerControls({ taskId, title, lockedTo, takeOverFrom, done, runningSince, otherTask, compact }: Props) {
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ tone: "ok" | "warn" | "error"; text: string } | null>(null);
   const [nextId, setNextId] = useState<number | null>(null);
@@ -44,7 +46,10 @@ export function TimerControls({ taskId, title, lockedTo, done, runningSince, oth
       setMessage(null);
       const res = await startTask(taskId);
       if (!res.ok) return setMessage({ tone: "error", text: res.error });
-      notify({ message: "Timer started", detail: title });
+      notify({
+        message: res.data.takenFrom ? `Task taken over from ${res.data.takenFrom}` : "Timer started",
+        detail: res.data.takenFrom ? `${title} is now yours. Timer started.` : title,
+      });
       const h = await helper.start(res.data.hubstaffTaskId);
       if (h.ok) setMessage({ tone: "ok", text: "Hubstaff timer started." });
       else if (h.reason === "not_running")
@@ -116,17 +121,20 @@ export function TimerControls({ taskId, title, lockedTo, done, runningSince, oth
           <Button
             size="small"
             severity="success"
+            className="shrink-0 whitespace-nowrap"
             onClick={onStart}
             disabled={pending || done || !!lockedTo}
             title={
               lockedTo
                 ? `Assigned to ${lockedTo}. Only they can start it. A team lead can reassign it.`
-                : otherTask
+                : takeOverFrom
+                  ? `Assigned to ${takeOverFrom}. Starting it makes it yours and stops their timer on it.`
+                  : otherTask
                   ? `Stops your session on "${otherTask.title}"`
                   : undefined
             }
           >
-            {otherTask ? "Switch here" : "Start"}
+            {takeOverFrom ? "Take over" : otherTask ? "Switch here" : "Start"}
           </Button>
         )}
         <Button size="small" onClick={onFinishTask} disabled={pending || done} severity="success" outlined>
